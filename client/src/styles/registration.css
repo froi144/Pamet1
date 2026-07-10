@@ -1,0 +1,279 @@
+/* Ported verbatim from the original registration.html inline <style> block */
+
+.registration-page-body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0fdf4;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 20px;
+    position: relative;
+    overflow-x: hidden;
+}
+
+.bg-decoration {
+    position: absolute;
+    font-size: 250px;
+    color: rgba(12, 66, 6, 0.03);
+    z-index: 0;
+    pointer-events: none;
+}
+
+.bg-decoration.top-left { top: -50px; left: -50px; }
+.bg-decoration.bottom-right { bottom: -50px; right: -50px; }
+
+.registration-card {
+    background: #ffffff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 1100px;
+    padding: 40px 50px;
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.08);
+    position: relative;
+    z-index: 1;
+    margin: 0 auto;
+}
+
+.header-section {
+    text-align: center;
+    margin-bottom: 40px;
+    padding-bottom: 25px;
+    border-bottom: 1px solid #e5e7eb;
+    position: relative;
+}
+
+.back-to-home-btn {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0c4206;
+    text-decoration: none;
+    padding: 8px 12px;
+    border-radius: 6px;
+    transition: all 0.3s ease;
+    background: #f0fdf4;
+}
+
+.back-to-home-btn:hover {
+    background: #d1fae5;
+    transform: translateY(-1px);
+}
+
+.header-logo {
+    width: 85px;
+    height: 85px;
+    margin-bottom: 18px;
+    border-radius: 50%;
+    border: 3px solid #0c4206;
+}
+
+.header-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: #0c4206;
+    margin-bottom: 6px;
+}
+
+.header-subtitle {
+    font-size: 14px;
+    color: #6b7280;
+}
+
+.form-section { margin-bottom: 32px; }
+
+.section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.section-icon { font-size: 18px; color: #0c4206; }
+
+.section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1f2937;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.registration-card .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.form-row-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.form-group { display: flex; flex-direction: column; }
+
+.form-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 6px;
+}
+
+.form-label span { color: #dc2626; }
+
+.form-input,
+.form-select {
+    padding: 9px 13px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #1f2937;
+    transition: all 0.3s ease;
+    background: #ffffff;
+}
+
+.form-input:focus,
+.form-select:focus {
+    outline: none;
+    border-color: #0c4206;
+    box-shadow: 0 0 0 2px rgba(12, 66, 6, 0.1);
+}
+
+.form-input::placeholder { color: #9ca3af; }
+
+.registration-card .upload-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.registration-card .upload-box {
+    border: 2px dashed #d1d5db;
+    border-radius: 8px;
+    padding: 25px 15px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: #f9fafb;
+}
+
+.registration-card .upload-box:hover {
+    border-color: #0c4206;
+    background: #f0fdf4;
+}
+
+.registration-card .upload-box.has-error {
+    border-color: #dc2626;
+}
+
+.upload-icon { font-size: 26px; color: #0c4206; margin-bottom: 10px; }
+.upload-text { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+.upload-note { font-size: 11px; color: #9ca3af; }
+.upload-file-label { font-size: 11px; color: #0c4206; margin-top: 8px; font-weight: 600; }
+
+.payment-section {
+    background: #f0fdf4;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 24px;
+    border-left: 4px solid #0c4206;
+}
+
+.payment-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.payment-header i { color: #0c4206; font-size: 16px; }
+.payment-header span { font-size: 13px; font-weight: 700; color: #0c4206; }
+
+.payment-details {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+}
+
+.payment-item { display: flex; align-items: center; gap: 10px; }
+.payment-item i { color: #374151; font-size: 16px; }
+.payment-item-label { font-size: 11px; font-weight: 700; color: #374151; display: block; }
+.payment-item-value { font-size: 12px; color: #4b5563; }
+
+.consent-wrapper {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 24px;
+    padding: 12px 0;
+}
+
+.consent-checkbox {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    margin-top: 2px;
+    flex-shrink: 0;
+    accent-color: #0c4206;
+}
+
+.consent-text { font-size: 12px; color: #4b5563; line-height: 1.5; }
+.consent-text a { color: #0c4206; font-weight: 600; text-decoration: underline; }
+
+.registration-card .submit-btn {
+    width: 100%;
+    padding: 13px 20px;
+    background: linear-gradient(90deg, #065f46 0%, #0c4206 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: all 0.3s ease;
+}
+
+.registration-card .submit-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(12, 66, 6, 0.35);
+}
+
+.registration-card .submit-btn:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.submit-btn i { font-size: 17px; }
+
+.footer-text {
+    text-align: center;
+    margin-top: 18px;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.footer-text a { color: #0c4206; font-weight: 700; text-decoration: underline; }
+
+@media (max-width: 900px) {
+    .registration-card { padding: 30px 25px; }
+    .registration-card .form-row,
+    .form-row-3,
+    .registration-card .upload-section,
+    .payment-details {
+        grid-template-columns: 1fr;
+    }
+}

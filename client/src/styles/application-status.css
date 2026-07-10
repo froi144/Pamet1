@@ -1,0 +1,179 @@
+/* Ported verbatim from the original application-status.html inline <style> block */
+
+.app-status-body {
+    font-family: Georgia, 'Times New Roman', serif;
+    background: #e8e5dc;
+    min-height: 100vh;
+    padding: 50px 30px;
+}
+
+.app-status-container {
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.greeting {
+    font-size: 48px;
+    font-weight: 400;
+    color: #2d3436;
+    margin-bottom: 15px;
+    font-family: Georgia, serif;
+}
+
+.subtitle {
+    font-size: 18px;
+    color: #95a5a6;
+    margin-bottom: 40px;
+    font-weight: 400;
+}
+
+.lookup-form {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 32px 40px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    font-family: 'Segoe UI', sans-serif;
+}
+.lookup-form label { font-weight: 600; font-size: 13px; color: #374151; display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.lookup-form input { padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+.lookup-form button {
+    background: linear-gradient(90deg, #065f46 0%, #0c6b58 100%); color: #fff; border: none; border-radius: 8px;
+    padding: 11px 22px; font-weight: 700; font-size: 14px;
+}
+
+/* Create Account Banner */
+.create-account-banner {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 32px 40px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    border-left: 5px solid #0c6b58;
+}
+
+.create-account-banner .banner-left { display: flex; align-items: flex-start; gap: 18px; }
+
+.banner-icon {
+    width: 52px; height: 52px; background: #d5f4e6; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.banner-icon i { font-size: 22px; color: #0c6b58; }
+
+.banner-text h3 { font-size: 18px; font-weight: 700; color: #2d3436; font-family: 'Segoe UI', sans-serif; margin-bottom: 6px; }
+.banner-text p { font-size: 14px; color: #636e72; font-family: 'Segoe UI', sans-serif; line-height: 1.5; }
+.banner-text p a { color: #0c6b58; font-weight: 700; text-decoration: underline; word-break: break-all; }
+.banner-text p a:hover { color: #065f46; }
+
+.banner-actions { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+
+.btn-create-account {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: linear-gradient(90deg, #065f46 0%, #0c6b58 100%); color: #ffffff;
+    font-family: 'Segoe UI', sans-serif; font-size: 14px; font-weight: 700;
+    padding: 11px 22px; border-radius: 8px; text-decoration: none; white-space: nowrap;
+}
+.btn-create-account:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(12, 107, 88, 0.35); }
+
+.btn-finish {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: #f0fdf4; color: #0c6b58; font-family: 'Segoe UI', sans-serif; font-size: 13px; font-weight: 700;
+    padding: 10px 22px; border-radius: 8px; border: 2px solid #0c6b58; cursor: pointer; white-space: nowrap;
+}
+.btn-finish:hover { background: #d5f4e6; transform: translateY(-1px); }
+
+/* Status Card */
+.status-card { background: #ffffff; border-radius: 20px; padding: 60px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+.status-header-wrapper { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.status-title-section { display: flex; flex-direction: column; gap: 5px; }
+.application-number { font-size: 14px; color: #0c6b58; font-weight: 600; font-family: 'Courier New', monospace; letter-spacing: 0.5px; }
+.status-title { font-size: 32px; font-weight: 600; color: #2d3436; margin: 0; }
+.status-logo { width: 120px; height: 120px; object-fit: contain; }
+.status-meta { font-size: 16px; color: #b2bec3; margin-bottom: 40px; font-weight: 400; }
+
+/* Progress bar */
+.progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.progress-label { font-size: 13px; color: #b2bec3; letter-spacing: 1px; text-transform: uppercase; font-family: 'Courier New', monospace; }
+.progress-percentage { font-size: 18px; font-weight: 700; color: #2d3436; font-family: 'Courier New', monospace; }
+.progress-bar-container { width: 100%; height: 8px; background: #dfe6e9; border-radius: 10px; overflow: hidden; margin-bottom: 50px; }
+.progress-bar-fill { height: 100%; border-radius: 10px; transition: width 0.8s ease; }
+
+.progress-steps { display: flex; justify-content: space-between; margin-bottom: 50px; gap: 8px; }
+.progress-step { flex: 1; text-align: center; font-family: 'Segoe UI', sans-serif; }
+.progress-step-dot { width: 10px; height: 10px; border-radius: 50%; margin: 0 auto 6px; background: #dfe6e9; }
+.progress-step-dot.done { background: #0c6b58; }
+.progress-step-dot.active { background: #e17055; }
+.progress-step-label { font-size: 10px; color: #b2bec3; letter-spacing: 0.3px; }
+.progress-step-label.done { color: #0c6b58; font-weight: 700; }
+.progress-step-label.active { color: #e17055; font-weight: 700; }
+
+/* Timeline */
+.app-status-page .timeline { position: relative; list-style: none; }
+.app-status-page .timeline-item { display: flex; align-items: flex-start; margin-bottom: 46px; position: relative; }
+.app-status-page .timeline-item:last-child { margin-bottom: 0; }
+.timeline-icon-wrapper { position: relative; margin-right: 28px; flex-shrink: 0; }
+.timeline-icon {
+    width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 400; border: 3px solid;
+}
+.timeline-icon.completed { background: #d5f4e6; border-color: #0c6b58; color: #0c6b58; }
+.timeline-icon.in-progress { background: #ffeaa7; border-color: #e17055; color: #e17055; animation: pulse-ring 1.8s ease infinite; }
+.timeline-icon.pending { background: #ffffff; border-color: #dfe6e9; color: #b2bec3; }
+.timeline-icon.rejected { background: #fee2e2; border-color: #dc2626; color: #dc2626; animation: none; }
+
+@keyframes pulse-ring {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(225, 112, 85, 0.3); }
+    50%       { box-shadow: 0 0 0 8px rgba(225, 112, 85, 0); }
+}
+
+.timeline-line { position: absolute; left: 23px; top: 52px; width: 2px; height: calc(100% + 46px); background: #dfe6e9; }
+.app-status-page .timeline-item.completed .timeline-line { background: #0c6b58; }
+.app-status-page .timeline-item:last-child .timeline-line { display: none; }
+
+.timeline-content { flex: 1; padding-top: 8px; }
+.timeline-title { font-size: 21px; font-weight: 600; color: #2d3436; margin-bottom: 6px; }
+.timeline-title.pending-title { color: #b2bec3; }
+.timeline-title.rejected-title { color: #dc2626; }
+.timeline-description { font-size: 15px; color: #b2bec3; line-height: 1.6; font-family: 'Segoe UI', sans-serif; }
+.timeline-description.active-desc { color: #e17055; }
+.timeline-description.rejected-desc { color: #dc2626; }
+
+.timeline-badge {
+    display: inline-flex; align-items: center; gap: 5px; font-family: 'Segoe UI', sans-serif;
+    font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px;
+}
+.badge-done { background: #d5f4e6; color: #0c6b58; }
+.badge-active { background: #ffeaa7; color: #b45309; }
+.badge-pending { background: #f1f2f6; color: #b2bec3; }
+.badge-rejected-notice { background: #fee2e2; color: #dc2626; }
+
+.app-status-track-different {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 30px;
+    background: #f0fdf4; color: #0c6b58; font-family: 'Segoe UI', sans-serif; font-size: 13px; font-weight: 700;
+    padding: 10px 22px; border-radius: 8px; border: 2px solid #0c6b58; cursor: pointer;
+}
+.app-status-track-different:hover { background: #d5f4e6; }
+
+.app-status-error-banner {
+    background: #fff5f5; border-left: 5px solid #dc2626; border-radius: 16px; padding: 20px 28px;
+    margin-bottom: 20px; font-family: 'Segoe UI', sans-serif; color: #dc2626; font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .app-status-body { padding: 30px 16px; }
+    .greeting { font-size: 34px; }
+    .status-card { padding: 32px 22px; }
+    .status-header-wrapper { flex-direction: column; align-items: flex-start; gap: 14px; }
+    .status-logo { width: 80px; height: 80px; }
+    .create-account-banner { flex-direction: column; align-items: flex-start; padding: 24px 22px; }
+    .banner-actions { flex-direction: row; width: 100%; }
+    .btn-create-account, .btn-finish { flex: 1; justify-content: center; }
+    .timeline-icon-wrapper { margin-right: 18px; }
+    .timeline-icon { width: 42px; height: 42px; font-size: 18px; }
+    .timeline-line { left: 19px; }
+    .timeline-title { font-size: 17px; }
+    .progress-steps { display: none; }
+}
