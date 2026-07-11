@@ -27,6 +27,66 @@ function memberFormatDateTime(iso) {
 
 const MEMBER_ANNUAL_FEE = 450;
 
+// ── Membership status (5-year renewal cap + 7-day post-expiry grace period) ──
+let memberMembershipStatus = null;
+const MEMBER_LOCKED_ALLOWED_SECTIONS = ['renewal', 'tracking', 'profile'];
+
+async function memberLoadMembershipStatus() {
+    try {
+        memberMembershipStatus = await memberApiFetch('/member/membership-status');
+    } catch (err) {
+        memberMembershipStatus = null;
+    }
+    memberApplyMembershipStatusUI();
+}
+
+function memberApplyMembershipStatusUI() {
+    const status = memberMembershipStatus;
+
+    // Lock/unlock sidebar nav items — only Renewal, Application Tracking,
+    // and My Profile stay usable once the 7-day grace period has elapsed.
+    document.querySelectorAll('.expanded-nav-item[href]').forEach((item) => {
+        const section = item.getAttribute('href').substring(1);
+        const isRestricted = Boolean(status && status.isLocked && !MEMBER_LOCKED_ALLOWED_SECTIONS.includes(section));
+        item.classList.toggle('nav-locked', isRestricted);
+    });
+
+    const mainContent = document.querySelector('.main-content');
+    let banner = document.getElementById('membershipStatusBanner');
+    if (!banner && mainContent) {
+        banner = document.createElement('div');
+        banner.id = 'membershipStatusBanner';
+        mainContent.insertBefore(banner, mainContent.firstChild);
+    }
+    if (!banner) return;
+
+    if (!status || (!status.isInGracePeriod && !status.isLocked)) {
+        banner.innerHTML = '';
+        return;
+    }
+
+    if (status.isLocked) {
+        banner.innerHTML = `
+            <div class="membership-lock-banner">
+                <i class="fas fa-lock"></i>
+                <div>
+                    <strong>Your account access is restricted.</strong>
+                    <p>Your membership expired on ${memberFormatDateTime(status.validUntil)} and the 7-day grace period has ended. Renew now to regain full access — only Membership Renewal, Application Tracking, and My Profile remain available until then.</p>
+                </div>
+            </div>`;
+    } else {
+        const daysLeft = 7 + status.daysUntilExpiry;
+        banner.innerHTML = `
+            <div class="membership-grace-banner">
+                <i class="fas fa-triangle-exclamation"></i>
+                <div>
+                    <strong>Your membership expired on ${memberFormatDateTime(status.validUntil)}.</strong>
+                    <p>You have <strong>${daysLeft} day${daysLeft === 1 ? '' : 's'}</strong> left before your account access is restricted to Membership Renewal, Application Tracking, and My Profile only. You also can't register for CPD activities or events during this time. Renew now to stay active.</p>
+                </div>
+            </div>`;
+    }
+}
+
 // Ripple effect function
 function createRipple(event) {
     const button = event.currentTarget;
@@ -190,7 +250,7 @@ document.addEventListener('DOMContentLoaded', function() {
     setTimeout(addRippleEffects, 100);
 });
 
-function initializeMemberDashboard() {
+async function initializeMemberDashboard() {
     const memberName = localStorage.getItem('memberName') || 'Member';
     
     // Set only the inner name spans — do NOT touch .mpb-name itself
@@ -225,13 +285,26 @@ function initializeMemberDashboard() {
             loadMemberSection(href.substring(1));
         });
     });
-    
+
+    // Fetch membership status BEFORE the first section renders so a
+    // fully-locked member lands on Renewal instead of Dashboard.
+    await memberLoadMembershipStatus();
     loadMemberSection('dashboard');
 }
 
 function loadMemberSection(section) {
+    if (memberMembershipStatus && memberMembershipStatus.isLocked && !MEMBER_LOCKED_ALLOWED_SECTIONS.includes(section)) {
+        section = 'renewal';
+        document.querySelectorAll('.expanded-nav-item').forEach((n) => n.classList.remove('active'));
+        const renewalLink = document.querySelector('.expanded-nav-item[href="#renewal"]');
+        if (renewalLink) renewalLink.classList.add('active');
+        if (typeof showModal === 'function') {
+            showModal('Account Restricted', 'Your membership has been expired for more than 7 days. Renew now to regain access to this feature.', 'warning');
+        }
+    }
+
     const contentArea = document.getElementById('memberContent');
-    
+
     switch(section) {
         case 'dashboard':
             contentArea.innerHTML = getMemberDashboard();
@@ -492,9 +565,14 @@ function renderMemberEventCard(ev, isPast) {
 
     let actionArea = '';
     if (!isPast) {
-        const volunteerBtn = ev.isRegistered
-            ? '<button class="modern-event-view-btn" style="background:#e5e7eb;color:#4b5563;cursor:default;" onclick="event.stopPropagation();"><i class="fas fa-check"></i> Already Registered</button>'
-            : '<button class="modern-event-view-btn" onclick="event.stopPropagation(); memberVolunteerForEvent(\'' + ev.id + '\', this);"><i class="fas fa-hand-holding-heart"></i> Volunteer</button>';
+        let volunteerBtn;
+        if (ev.isRegistered) {
+            volunteerBtn = '<button class="modern-event-view-btn" style="background:#e5e7eb;color:#4b5563;cursor:default;" onclick="event.stopPropagation();"><i class="fas fa-check"></i> Already Registered</button>';
+        } else if (memberMembershipStatus && memberMembershipStatus.isExpired) {
+            volunteerBtn = '<button class="modern-event-view-btn" style="background:#fee2e2;color:#991b1b;cursor:not-allowed;" onclick="event.stopPropagation();" disabled title="Renew your membership to register"><i class="fas fa-lock"></i> Membership Expired</button>';
+        } else {
+            volunteerBtn = '<button class="modern-event-view-btn" onclick="event.stopPropagation(); memberVolunteerForEvent(\'' + ev.id + '\', this);"><i class="fas fa-hand-holding-heart"></i> Volunteer</button>';
+        }
         actionArea = (ev.volunteers_needed ? '<div class="modern-event-location"><i class="fas fa-users"></i><span>' + ev.volunteers_needed + ' Volunteers Needed</span></div>' : '') + volunteerBtn;
     }
 
@@ -834,55 +912,112 @@ document.addEventListener('keydown', function(e) {
 
 function getMembershipRenewal() {
     setTimeout(memberCheckExistingRenewal, 0);
+    setTimeout(memberApplyRenewalCapUI, 0);
     return `
         <h1 class="page-title">Membership Renewal</h1>
-        <p class="page-subtitle">Submit your renewal documents for PAMET Cavite Chapter membership.</p>
+        <p class="page-subtitle">Submit your renewal documents to keep your PAMET Cavite Chapter membership active.</p>
 
         <div id="renewalStatusBanner"></div>
 
         <div class="renewal-container" id="renewalFormWrapper">
-            <div class="renewal-form-card">
-                <h3>Upload Renewal Documents</h3>
-                <form class="member-form" id="renewalForm" onsubmit="submitRenewal(event)">
-
-                    <div class="form-group">
-                        <label>Membership Duration</label>
-                        <select id="membership-duration-select" onchange="updateRenewalAmount()">
-                            <option value="12" selected>1 Year - ₱450.00</option>
-                            <option value="24">2 Years - ₱900.00</option>
-                            <option value="36">3 Years - ₱1,350.00</option>
-                            <option value="48">4 Years - ₱1,800.00</option>
-                            <option value="60">5 Years - ₱2,250.00</option>
-                        </select>
+            <div class="renewal-layout">
+                <div class="renewal-form-card">
+                    <div class="renewal-card-header">
+                        <div class="renewal-card-icon"><i class="fas fa-sync-alt"></i></div>
+                        <div>
+                            <h3>Renewal Details</h3>
+                            <p>Choose your coverage and upload your proof of payment below.</p>
+                        </div>
                     </div>
 
-                    <div class="form-group">
-                        <label>Upload Requirements <span style="color:#6b7280;font-weight:400;">(PRC License, Valid ID, etc.)</span></label>
-                        <input type="file" id="renewalRequirementsInput" accept=".pdf,.jpg,.jpeg,.png">
-                        <p style="font-size:12px;color:#9ca3af;margin-top:5px;">Accepted formats: PDF, JPG, PNG.</p>
-                    </div>
+                    <form class="member-form" id="renewalForm" onsubmit="submitRenewal(event)">
 
-                    <div class="form-group">
-                        <label>Upload Proof of Payment <span style="color:#dc2626;">*</span></label>
-                        <input type="file" id="renewalProofInput" accept=".pdf,.jpg,.jpeg,.png" required>
-                        <p style="font-size:12px;color:#9ca3af;margin-top:5px;">Upload a clear screenshot or photo of your payment receipt.</p>
+                        <div class="form-group">
+                            <label><i class="fas fa-calendar-alt"></i> Membership Duration</label>
+                            <div class="select-wrap">
+                                <select id="membership-duration-select" onchange="updateRenewalAmount()">
+                                    <option value="12" selected>1 Year — ₱450.00</option>
+                                    <option value="24">2 Years — ₱900.00</option>
+                                    <option value="36">3 Years — ₱1,350.00</option>
+                                    <option value="48">4 Years — ₱1,800.00</option>
+                                    <option value="60">5 Years — ₱2,250.00</option>
+                                </select>
+                                <i class="fas fa-chevron-down select-chevron"></i>
+                            </div>
+                            <p class="renewal-cap-notice" id="renewalCapNotice" style="display:none;"></p>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Upload Requirements <span class="optional-tag">Optional — PRC License, Valid ID, etc.</span></label>
+                            <label class="upload-dropzone" for="renewalRequirementsInput" id="requirementsDropzone">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                                <span class="upload-dropzone-text" id="requirementsDropzoneText">Click to choose a file</span>
+                                <span class="upload-dropzone-hint">PDF, JPG, or PNG</span>
+                            </label>
+                            <input type="file" id="renewalRequirementsInput" accept=".pdf,.jpg,.jpeg,.png" style="display:none;" onchange="memberShowFileName(this,'requirementsDropzone','requirementsDropzoneText')">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Upload Proof of Payment <span class="required-tag">Required</span></label>
+                            <label class="upload-dropzone" for="renewalProofInput" id="proofDropzone">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                                <span class="upload-dropzone-text" id="proofDropzoneText">Click to choose a file</span>
+                                <span class="upload-dropzone-hint">Clear screenshot or photo of your receipt</span>
+                            </label>
+                            <input type="file" id="renewalProofInput" accept=".pdf,.jpg,.jpeg,.png" required style="display:none;" onchange="memberShowFileName(this,'proofDropzone','proofDropzoneText')">
+                        </div>
+
+                        <button type="submit" class="action-button primary-action renewal-submit-btn" id="renewalSubmitBtn">
+                            <i class="fas fa-paper-plane"></i> Submit Renewal
+                        </button>
+                    </form>
+                </div>
+
+                <aside class="renewal-sidebar">
+                    <div class="renewal-summary-card">
+                        <h4><i class="fas fa-receipt"></i> Order Summary</h4>
+                        <div class="renewal-summary-row">
+                            <span>Coverage</span>
+                            <strong id="renewal-summary-duration">1 Year</strong>
+                        </div>
+                        <div class="renewal-summary-row total">
+                            <span>Total Amount</span>
+                            <strong id="renewal-amount">₱450.00</strong>
+                        </div>
                     </div>
 
                     <div class="payment-info-box">
-                        <h4><i class="fas fa-info-circle"></i> Payment Information</h4>
-                        <p><strong>Bank:</strong> BDO</p>
-                        <p><strong>Account Name:</strong> PAMET Cavite Chapter</p>
-                        <p><strong>Account Number:</strong> 1234-5678-9012</p>
-                        <p><strong>Amount:</strong> <span id="renewal-amount">₱450.00</span></p>
+                        <h4><i class="fas fa-university"></i> Payment Information</h4>
+                        <div class="payment-info-row"><span>Bank</span><strong>BDO</strong></div>
+                        <div class="payment-info-row"><span>Account Name</span><strong>PAMET Cavite Chapter</strong></div>
+                        <div class="payment-info-row"><span>Account Number</span><strong>1234-5678-9012</strong></div>
                     </div>
 
-                    <button type="submit" class="action-button primary-action" id="renewalSubmitBtn">
-                        <i class="fas fa-paper-plane"></i> Submit Renewal
-                    </button>
-                </form>
+                    <div class="renewal-steps-mini">
+                        <h4><i class="fas fa-list-check"></i> What Happens Next</h4>
+                        <ol>
+                            <li>Submit your renewal form with proof of payment.</li>
+                            <li>The Treasurer verifies your payment.</li>
+                            <li>Your membership is renewed for the selected coverage.</li>
+                        </ol>
+                    </div>
+                </aside>
             </div>
         </div>
     `;
+}
+
+function memberShowFileName(input, dropzoneId, textId) {
+    const dropzone = document.getElementById(dropzoneId);
+    const text = document.getElementById(textId);
+    if (!dropzone || !text) return;
+    if (input.files.length) {
+        dropzone.classList.add('has-file');
+        text.textContent = input.files[0].name;
+    } else {
+        dropzone.classList.remove('has-file');
+        text.textContent = 'Click to choose a file';
+    }
 }
 
 async function memberCheckExistingRenewal() {
@@ -896,12 +1031,15 @@ async function memberCheckExistingRenewal() {
 
         if (active) {
             banner.innerHTML = `
-                <div style="background:#fff7ed;border-left:4px solid #ea580c;border-radius:10px;padding:16px 20px;margin-bottom:20px;">
-                    <strong style="color:#9a3412;">Renewal already submitted (${active.renewal_no}).</strong>
-                    <p style="font-size:13px;color:#6b7280;margin-top:6px;">
-                        Your payment is currently being verified by the Treasurer. Check <em>Application Tracking</em> for progress.
-                        You can submit a new renewal once this one is completed or rejected.
-                    </p>
+                <div class="renewal-banner">
+                    <i class="fas fa-clock"></i>
+                    <div>
+                        <strong>Renewal already submitted (${active.renewal_no}).</strong>
+                        <p>
+                            Your payment is currently being verified by the Treasurer. Check <em>Application Tracking</em> for progress.
+                            You can submit a new renewal once this one is completed or rejected.
+                        </p>
+                    </div>
                 </div>`;
             formWrapper.style.display = 'none';
         }
@@ -944,11 +1082,64 @@ async function submitRenewal(e) {
 function updateRenewalAmount() {
     const select = document.getElementById('membership-duration-select');
     const amountSpan = document.getElementById('renewal-amount');
+    const durationSpan = document.getElementById('renewal-summary-duration');
     if (select && amountSpan) {
         const years = parseInt(select.value, 10) / 12;
         const amount = MEMBER_ANNUAL_FEE * years;
         amountSpan.textContent = '₱' + amount.toLocaleString(undefined, { minimumFractionDigits: 2 });
+        if (durationSpan) durationSpan.textContent = years + (years === 1 ? ' Year' : ' Years');
     }
+}
+
+/**
+ * Disables duration options that would push the member's banked coverage
+ * past the 5-year cap (server-side is the real enforcement — this is just
+ * matching guidance so they don't hit the error after filling out the form).
+ */
+function memberApplyRenewalCapUI() {
+    const select = document.getElementById('membership-duration-select');
+    const capNotice = document.getElementById('renewalCapNotice');
+    if (!select || !memberMembershipStatus) return;
+
+    const maxAdditional = memberMembershipStatus.maxAdditionalMonths;
+    let firstEnabledValue = null;
+    Array.from(select.options).forEach((opt) => {
+        const months = parseInt(opt.value, 10);
+        const disabled = months > maxAdditional;
+        opt.disabled = disabled;
+        if (!disabled && firstEnabledValue === null) firstEnabledValue = opt.value;
+    });
+    if (firstEnabledValue !== null && parseInt(select.value, 10) > maxAdditional) {
+        select.value = firstEnabledValue;
+    }
+
+    const submitBtn = document.getElementById('renewalSubmitBtn');
+    if (maxAdditional === 0) {
+        select.disabled = true;
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-lock"></i> Coverage Cap Reached';
+        }
+    } else if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Renewal';
+    }
+
+    if (capNotice) {
+        if (maxAdditional === 0) {
+            capNotice.innerHTML = '<i class="fas fa-circle-info"></i> You already have the maximum 5 years of coverage banked (valid until ' + memberFormatDateTime(memberMembershipStatus.validUntil) + '). You can renew again once your remaining coverage drops below 5 years.';
+            capNotice.style.display = '';
+        } else if (memberMembershipStatus.bankedMonths > 0) {
+            const bankedYears = (memberMembershipStatus.bankedMonths / 12).toFixed(1).replace(/\.0$/, '');
+            const maxYears = maxAdditional / 12;
+            capNotice.innerHTML = '<i class="fas fa-circle-info"></i> You currently have ' + bankedYears + ' year(s) of active coverage. You can renew for up to ' + maxYears + ' more year(s) to stay within the 5-year maximum.';
+            capNotice.style.display = '';
+        } else {
+            capNotice.style.display = 'none';
+        }
+    }
+
+    updateRenewalAmount();
 }
 
 function getApplicationTracking() {
@@ -1017,6 +1208,18 @@ async function memberLoadApplicationTracking() {
                     <div class="apptrack-content">
                         <h3 class="apptrack-step-title" style="color:#dc2626;">Payment Rejected</h3>
                         <p class="apptrack-step-desc" style="color:#dc2626;">${renewal.payment_rejection_reason || 'Your proof of payment could not be verified.'} Please submit a new renewal with a valid proof of payment.</p>
+                    </div>
+                </div>`;
+        } else if (isVerifying) {
+            // Payment verification hasn't been approved yet, so renewal
+            // processing hasn't actually started — show this step as pending,
+            // not in progress.
+            finalStepHtml = `
+                <div class="apptrack-item pending">
+                    <div class="apptrack-icon-wrap"><div class="apptrack-icon pending"><i class="fas fa-circle" style="font-size:10px;"></i></div></div>
+                    <div class="apptrack-content">
+                        <h3 class="apptrack-step-title">Renewing</h3>
+                        <p class="apptrack-step-desc">Not yet started — awaiting payment verification.</p>
                     </div>
                 </div>`;
         } else {
@@ -1091,6 +1294,49 @@ function getPaymentHistory() {
         <h1 class="page-title">Payment History</h1>
         <p class="page-subtitle">View your payment records and transaction history.</p>
 
+        <div class="member-stats-grid" id="paymentHistoryStats" style="display:none;">
+            <div class="member-stat-card">
+                <div class="stat-icon" style="background:#ecfdf5;color:#0c4206;"><i class="fas fa-wallet"></i></div>
+                <div class="stat-details">
+                    <div class="stat-value" id="paymentStatTotalPaid">—</div>
+                    <div class="stat-label">Total Paid</div>
+                </div>
+            </div>
+            <div class="member-stat-card">
+                <div class="stat-icon" style="background:#fef3c7;color:#d97706;"><i class="fas fa-hourglass-half"></i></div>
+                <div class="stat-details">
+                    <div class="stat-value" id="paymentStatPending">—</div>
+                    <div class="stat-label">Pending Verification</div>
+                </div>
+            </div>
+            <div class="member-stat-card">
+                <div class="stat-icon" style="background:#fee2e2;color:#dc2626;"><i class="fas fa-times-circle"></i></div>
+                <div class="stat-details">
+                    <div class="stat-value" id="paymentStatRejected">—</div>
+                    <div class="stat-label">Rejected</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="filter-bar" id="paymentFilterBar" style="display:none;">
+            <div class="filter-search-wrap">
+                <i class="fas fa-search"></i>
+                <input type="text" id="paymentSearchInput" placeholder="Search by reference no…" oninput="memberFilterPaymentHistory()">
+            </div>
+            <select class="filter-select" id="paymentTypeFilter" onchange="memberFilterPaymentHistory()">
+                <option value="all">All Types</option>
+                <option value="Membership Application">Application</option>
+                <option value="Membership Renewal">Renewal</option>
+            </select>
+            <select class="filter-select" id="paymentStatusFilter" onchange="memberFilterPaymentHistory()">
+                <option value="all">All Statuses</option>
+                <option value="paid">Paid</option>
+                <option value="pending">Pending</option>
+                <option value="rejected">Rejected</option>
+            </select>
+            <button type="button" class="filter-clear-btn" onclick="memberClearPaymentFilters()"><i class="fas fa-rotate-left"></i> Clear</button>
+        </div>
+
         <div class="payment-history-table">
             <table class="member-table">
                 <thead>
@@ -1110,25 +1356,92 @@ function getPaymentHistory() {
     `;
 }
 
+let memberPaymentHistoryCache = [];
+
+function memberRenderPaymentHistoryRows(records) {
+    const tbody = document.getElementById('paymentHistoryBody');
+    if (!tbody) return;
+    if (!records.length) {
+        tbody.innerHTML = `
+            <tr><td colspan="5">
+                <div class="mini-empty-state">
+                    <div class="mini-empty-icon"><i class="fas fa-receipt"></i></div>
+                    <p>No matching payments found.</p>
+                    <span>Try adjusting your search or filters.</span>
+                </div>
+            </td></tr>`;
+        return;
+    }
+    const statusLabel = { paid: 'Paid', pending: 'Pending', rejected: 'Rejected' };
+    tbody.innerHTML = records.map((r) => `
+        <tr>
+            <td>${memberFormatDateTime(r.date)}</td>
+            <td>${r.description}</td>
+            <td>${r.referenceNo}</td>
+            <td>₱${Number(r.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+            <td><span class="status-badge status-${r.status}">${statusLabel[r.status] || r.status}</span></td>
+        </tr>
+    `).join('');
+}
+
+function memberFilterPaymentHistory() {
+    const search = (document.getElementById('paymentSearchInput')?.value || '').trim().toLowerCase();
+    const type = document.getElementById('paymentTypeFilter')?.value || 'all';
+    const status = document.getElementById('paymentStatusFilter')?.value || 'all';
+
+    const filtered = memberPaymentHistoryCache.filter((r) => {
+        if (type !== 'all' && r.description !== type) return false;
+        if (status !== 'all' && r.status !== status) return false;
+        if (search && !String(r.referenceNo).toLowerCase().includes(search)) return false;
+        return true;
+    });
+
+    memberRenderPaymentHistoryRows(filtered);
+}
+
+function memberClearPaymentFilters() {
+    const search = document.getElementById('paymentSearchInput');
+    const type = document.getElementById('paymentTypeFilter');
+    const status = document.getElementById('paymentStatusFilter');
+    if (search) search.value = '';
+    if (type) type.value = 'all';
+    if (status) status.value = 'all';
+    memberRenderPaymentHistoryRows(memberPaymentHistoryCache);
+}
+
 async function memberLoadPaymentHistory() {
     const tbody = document.getElementById('paymentHistoryBody');
+    const statsWrap = document.getElementById('paymentHistoryStats');
+    const filterBar = document.getElementById('paymentFilterBar');
     try {
         const records = await memberApiFetch('/member/payment-history');
+        memberPaymentHistoryCache = records;
         if (!tbody) return;
+
         if (!records.length) {
-            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#6b7280;padding:24px;">No payments on record yet.</td></tr>';
+            tbody.innerHTML = `
+                <tr><td colspan="5">
+                    <div class="mini-empty-state">
+                        <div class="mini-empty-icon"><i class="fas fa-receipt"></i></div>
+                        <p>No payments on record yet.</p>
+                        <span>Your application and renewal payments will appear here.</span>
+                    </div>
+                </td></tr>`;
             return;
         }
-        const statusLabel = { paid: 'Paid', pending: 'Pending', rejected: 'Rejected' };
-        tbody.innerHTML = records.map((r) => `
-            <tr>
-                <td>${memberFormatDateTime(r.date)}</td>
-                <td>${r.description}</td>
-                <td>${r.referenceNo}</td>
-                <td>₱${Number(r.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                <td><span class="status-badge status-${r.status}">${statusLabel[r.status] || r.status}</span></td>
-            </tr>
-        `).join('');
+
+        if (statsWrap) statsWrap.style.display = '';
+        if (filterBar) filterBar.style.display = '';
+
+        const totalPaid = records.filter((r) => r.status === 'paid').reduce((sum, r) => sum + Number(r.amount), 0);
+        const pendingCount = records.filter((r) => r.status === 'pending').length;
+        const rejectedCount = records.filter((r) => r.status === 'rejected').length;
+        const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setText('paymentStatTotalPaid', '₱' + totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2 }));
+        setText('paymentStatPending', pendingCount);
+        setText('paymentStatRejected', rejectedCount);
+
+        memberRenderPaymentHistoryRows(records);
     } catch (err) {
         if (tbody) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#dc2626;padding:24px;">Failed to load payment history: ' + err.message + '</td></tr>';
     }
@@ -1170,17 +1483,13 @@ function getCPDActivities() {
             </div>
         </div>
 
-        <h2 style="font-size:18px;font-weight:700;color:#1f2937;margin-bottom:16px;">
-            <i class="fas fa-clock" style="color:#0c4206;margin-right:8px;"></i>Upcoming CPD Activities
-        </h2>
+        <h2 class="section-heading"><i class="fas fa-clock"></i> Upcoming CPD Activities</h2>
 
         <div class="cpd-activities-grid" id="cpdActivitiesGrid">
             <p style="color:#6b7280;">Loading CPD activities…</p>
         </div>
 
-        <h2 style="font-size:18px;font-weight:700;color:#1f2937;margin:30px 0 16px;">
-            <i class="fas fa-check-circle" style="color:#0c4206;margin-right:8px;"></i>My Registered Activities
-        </h2>
+        <h2 class="section-heading"><i class="fas fa-check-circle"></i> My Registered Activities</h2>
 
         <div class="trustee-table-wrapper">
             <table class="member-table">
@@ -1216,6 +1525,9 @@ function memberCPDRegisterButtonHtml(a, forModal) {
     if (isPast) {
         return '<button class="action-button" style="background:#e5e7eb;color:#4b5563;cursor:default;" disabled><i class="fas fa-ban"></i> Event Passed</button>';
     }
+    if (memberMembershipStatus && memberMembershipStatus.isExpired) {
+        return '<button class="action-button" style="background:#fee2e2;color:#991b1b;cursor:not-allowed;" disabled title="Renew your membership to register"><i class="fas fa-lock"></i> Membership Expired</button>';
+    }
     const stop = forModal ? '' : 'event.stopPropagation(); ';
     return '<button class="action-button primary-action" onclick="' + stop + 'memberConfirmRegisterCPD(\'' + a.id + '\')"><i class="fas fa-user-plus"></i> Register Now</button>';
 }
@@ -1239,7 +1551,12 @@ async function memberLoadCPDActivities() {
 
         if (grid) {
             if (!activities.length) {
-                grid.innerHTML = '<p style="color:#6b7280;">No CPD activities open for registration right now. Please check back soon.</p>';
+                grid.innerHTML = `
+                    <div class="mini-empty-state" style="grid-column:1/-1;">
+                        <div class="mini-empty-icon"><i class="fas fa-calendar"></i></div>
+                        <p>No CPD activities open for registration right now.</p>
+                        <span>Please check back soon.</span>
+                    </div>`;
             } else {
                 grid.innerHTML = activities.map((a) => {
                     const badgeClass = a.status === 'open' ? 'badge-approved' : 'badge-review';
@@ -1267,7 +1584,14 @@ async function memberLoadCPDActivities() {
 
         if (tbody) {
             if (!registrations.length) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:#6b7280;">You have not registered for any CPD activity yet.</td></tr>';
+                tbody.innerHTML = `
+                    <tr><td colspan="5">
+                        <div class="mini-empty-state">
+                            <div class="mini-empty-icon"><i class="fas fa-clipboard-list"></i></div>
+                            <p>You have not registered for any CPD activity yet.</p>
+                            <span>Browse the activities above to get started.</span>
+                        </div>
+                    </td></tr>`;
             } else {
                 const statusBadge = { registered: 'badge-approved', attended: 'badge-approved', absent: 'badge-pending' };
                 tbody.innerHTML = registrations.map((r) => {
@@ -1385,52 +1709,111 @@ document.addEventListener('keydown', function (e) {
     }
 });
 
+// PRC-mandated CPD unit requirement per compliance period.
+const CPD_REQUIRED_UNITS = 45;
+const CPD_CIRCLE_CIRCUMFERENCE = 282.7;
+
 function getMyCPDUnits() {
+    setTimeout(memberLoadCPDUnitsSummary, 0);
     return `
         <h1 class="page-title">My CPD Units</h1>
-        <p class="page-subtitle">Track your earned CPD units and progress towards annual requirements.</p>
-        
+        <p class="page-subtitle">Track your earned CPD units and progress towards the PRC-required ${CPD_REQUIRED_UNITS} units.</p>
+
         <div class="cpd-summary-card">
             <div class="cpd-summary-stats">
                 <div class="cpd-stat">
                     <i class="fas fa-certificate"></i>
                     <div>
-                        <div class="cpd-stat-value">24.5</div>
+                        <div class="cpd-stat-value" id="cpdUnitsEarnedValue">—</div>
                         <div class="cpd-stat-label">Total Units Earned</div>
                     </div>
                 </div>
                 <div class="cpd-stat">
                     <i class="fas fa-bullseye"></i>
                     <div>
-                        <div class="cpd-stat-value">45</div>
+                        <div class="cpd-stat-value">${CPD_REQUIRED_UNITS}</div>
                         <div class="cpd-stat-label">Required Units</div>
                     </div>
                 </div>
                 <div class="cpd-stat">
                     <i class="fas fa-clock"></i>
                     <div>
-                        <div class="cpd-stat-value">20.5</div>
+                        <div class="cpd-stat-value" id="cpdUnitsRemainingValue">—</div>
                         <div class="cpd-stat-label">Units Remaining</div>
                     </div>
                 </div>
             </div>
-            
+
             <div class="cpd-progress-visual">
                 <div class="cpd-circle-progress">
                     <svg viewBox="0 0 100 100">
                         <circle cx="50" cy="50" r="45" fill="none" stroke="#e5e7eb" stroke-width="8"/>
-                        <circle cx="50" cy="50" r="45" fill="none" stroke="#0c4206" stroke-width="8" 
-                                stroke-dasharray="282.7" stroke-dashoffset="130" 
-                                transform="rotate(-90 50 50)"/>
+                        <circle id="cpdUnitsCircle" cx="50" cy="50" r="45" fill="none" stroke="#0c4206" stroke-width="8"
+                                stroke-dasharray="${CPD_CIRCLE_CIRCUMFERENCE}" stroke-dashoffset="${CPD_CIRCLE_CIRCUMFERENCE}"
+                                transform="rotate(-90 50 50)" style="transition: stroke-dashoffset 0.6s ease;"/>
                     </svg>
                     <div class="cpd-circle-text">
-                        <span class="cpd-percentage">54%</span>
+                        <span class="cpd-percentage" id="cpdUnitsPercentage">0%</span>
                         <span class="cpd-label">Complete</span>
                     </div>
                 </div>
             </div>
         </div>
+
+        <h2 class="section-heading"><i class="fas fa-history"></i> Recently Earned</h2>
+        <div class="cpd-recent-list" id="cpdRecentList">
+            <p style="color:#6b7280;">Loading…</p>
+        </div>
     `;
+}
+
+async function memberLoadCPDUnitsSummary() {
+    const earnedEl = document.getElementById('cpdUnitsEarnedValue');
+    const remainingEl = document.getElementById('cpdUnitsRemainingValue');
+    const pctEl = document.getElementById('cpdUnitsPercentage');
+    const circleEl = document.getElementById('cpdUnitsCircle');
+    const listEl = document.getElementById('cpdRecentList');
+
+    try {
+        const registrations = await memberApiFetch('/member/cpd-registrations');
+        const earnedRegs = registrations.filter((r) => r.certificate_path);
+        const earnedUnits = earnedRegs.reduce((sum, r) => sum + (parseFloat(r.cpd_activities && r.cpd_activities.units) || 0), 0);
+        const remaining = Math.max(0, CPD_REQUIRED_UNITS - earnedUnits);
+        const percent = Math.min(100, Math.round((earnedUnits / CPD_REQUIRED_UNITS) * 100));
+
+        if (earnedEl) earnedEl.textContent = earnedUnits.toFixed(1).replace(/\.0$/, '');
+        if (remainingEl) remainingEl.textContent = remaining.toFixed(1).replace(/\.0$/, '');
+        if (pctEl) pctEl.textContent = percent + '%';
+        if (circleEl) {
+            circleEl.setAttribute('stroke-dashoffset', String(CPD_CIRCLE_CIRCUMFERENCE - (CPD_CIRCLE_CIRCUMFERENCE * percent / 100)));
+        }
+
+        if (listEl) {
+            if (!earnedRegs.length) {
+                listEl.innerHTML = `
+                    <div class="mini-empty-state">
+                        <div class="mini-empty-icon"><i class="fas fa-certificate"></i></div>
+                        <p>No CPD units earned yet.</p>
+                        <span>Units appear here once a PRO uploads your attendance certificate.</span>
+                    </div>`;
+            } else {
+                listEl.innerHTML = earnedRegs.slice(0, 5).map((r) => {
+                    const activity = r.cpd_activities || {};
+                    return `
+                        <div class="cpd-recent-item">
+                            <div class="cpd-recent-icon"><i class="fas fa-award"></i></div>
+                            <div class="cpd-recent-content">
+                                <div class="cpd-recent-title">${activity.title || '—'}</div>
+                                <div class="cpd-recent-meta">${memberFormatDateTime(activity.activity_date).split(',').slice(0, 2).join(',')}</div>
+                            </div>
+                            <div class="cpd-recent-units">+${activity.units || 0} units</div>
+                        </div>`;
+                }).join('');
+            }
+        }
+    } catch (err) {
+        if (listEl) listEl.innerHTML = '<p style="color:#dc2626;">Failed to load your CPD units.</p>';
+    }
 }
 
 function getCPDHistory() {
@@ -1438,6 +1821,23 @@ function getCPDHistory() {
     return `
         <h1 class="page-title">CPD Units Earned</h1>
         <p class="page-subtitle">View your complete record of earned CPD units and download certificates.</p>
+
+        <div class="member-stats-grid" id="cpdHistoryStats" style="display:none;">
+            <div class="member-stat-card">
+                <div class="stat-icon" style="background:#ecfdf5;color:#0c4206;"><i class="fas fa-certificate"></i></div>
+                <div class="stat-details">
+                    <div class="stat-value" id="cpdHistoryStatUnits">—</div>
+                    <div class="stat-label">Total Units Earned</div>
+                </div>
+            </div>
+            <div class="member-stat-card">
+                <div class="stat-icon" style="background:#dbeafe;color:#2563eb;"><i class="fas fa-award"></i></div>
+                <div class="stat-details">
+                    <div class="stat-value" id="cpdHistoryStatCerts">—</div>
+                    <div class="stat-label">Certificates Earned</div>
+                </div>
+            </div>
+        </div>
 
         <div class="cpd-history-table">
             <table class="member-table">
@@ -1459,14 +1859,31 @@ function getCPDHistory() {
 
 async function memberLoadCPDHistory() {
     const tbody = document.getElementById('cpdHistoryBody');
+    const statsWrap = document.getElementById('cpdHistoryStats');
     try {
         const registrations = await memberApiFetch('/member/cpd-registrations');
         const earned = registrations.filter((r) => r.certificate_path);
         if (!tbody) return;
         if (!earned.length) {
-            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#6b7280;padding:24px;">No CPD units earned yet — units appear here once a PRO uploads your attendance certificate.</td></tr>';
+            tbody.innerHTML = `
+                <tr><td colspan="4">
+                    <div class="mini-empty-state">
+                        <div class="mini-empty-icon"><i class="fas fa-certificate"></i></div>
+                        <p>No CPD units earned yet.</p>
+                        <span>Units appear here once a PRO uploads your attendance certificate.</span>
+                    </div>
+                </td></tr>`;
             return;
         }
+
+        if (statsWrap) {
+            statsWrap.style.display = '';
+            const totalUnits = earned.reduce((sum, r) => sum + (parseFloat(r.cpd_activities && r.cpd_activities.units) || 0), 0);
+            const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            setText('cpdHistoryStatUnits', totalUnits.toFixed(1).replace(/\.0$/, ''));
+            setText('cpdHistoryStatCerts', earned.length);
+        }
+
         tbody.innerHTML = earned.map((r) => {
             const activity = r.cpd_activities || {};
             return `

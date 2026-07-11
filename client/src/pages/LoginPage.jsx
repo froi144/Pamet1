@@ -12,6 +12,31 @@ const ROLE_HOME = {
   pro: '/pro/dashboard'
 };
 
+// Show a human-verification prompt after this many failed attempts in a row.
+const CAPTCHA_THRESHOLD = 2;
+
+// Excludes visually-ambiguous characters (0/O, 1/I).
+const CAPTCHA_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function randomCaptcha() {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += CAPTCHA_CHARS[Math.floor(Math.random() * CAPTCHA_CHARS.length)];
+  }
+  const glyphs = code.split('').map((ch) => ({
+    ch,
+    rotate: Math.floor(Math.random() * 30) - 15,
+    offsetY: Math.floor(Math.random() * 10) - 5
+  }));
+  return { code, glyphs };
+}
+
+function formatCountdown(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -23,20 +48,84 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
 
+  // Brute-force friction: local fail streak, a math verification challenge,
+  // and a countdown when the server reports a lockout (per-account or per-IP).
+  const [failCount, setFailCount] = useState(0);
+  const [captcha, setCaptcha] = useState(null);
+  const [captchaInput, setCaptchaInput] = useState('');
+  const [attemptsRemaining, setAttemptsRemaining] = useState(null);
+  const [lockedUntil, setLockedUntil] = useState(null);
+  const [lockSecondsLeft, setLockSecondsLeft] = useState(0);
+
   useEffect(() => {
     document.body.classList.add('login-page-body');
     return () => document.body.classList.remove('login-page-body');
   }, []);
 
+  useEffect(() => {
+    if (failCount >= CAPTCHA_THRESHOLD && !captcha) {
+      setCaptcha(randomCaptcha());
+    }
+  }, [failCount, captcha]);
+
+  useEffect(() => {
+    if (!lockedUntil) return undefined;
+    const tick = () => {
+      const secs = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+      setLockSecondsLeft(secs);
+      if (secs <= 0) {
+        setLockedUntil(null);
+        setFailCount(0);
+        setCaptcha(null);
+        setAttemptsRemaining(null);
+        setError('');
+      }
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [lockedUntil]);
+
+  const isLocked = Boolean(lockedUntil) && lockSecondsLeft > 0;
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+
+    if (isLocked) return;
+
+    if (captcha && captchaInput.trim().toUpperCase() !== captcha.code) {
+      setError('Verification failed — the code you entered did not match.');
+      setCaptcha(randomCaptcha());
+      setCaptchaInput('');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const user = await login(email, password);
+      setFailCount(0);
+      setCaptcha(null);
+      setCaptchaInput('');
+      setAttemptsRemaining(null);
       navigate(ROLE_HOME[user.role] || '/');
     } catch (err) {
-      setError(err.response?.data?.error || 'Login failed. Please check your credentials.');
+      const data = err.response?.data;
+      const status = err.response?.status;
+      setCaptchaInput('');
+      if (captcha) setCaptcha(randomCaptcha());
+
+      if (status === 423 || data?.locked) {
+        setLockedUntil(Date.now() + (data?.retryAfterSeconds || 30) * 1000);
+        setError('Too many failed attempts. This account is temporarily locked.');
+      } else if (status === 429) {
+        setLockedUntil(Date.now() + (data?.retryAfterSeconds || 900) * 1000);
+        setError(data?.error || 'Too many login attempts from this device. Please try again later.');
+      } else {
+        setFailCount((c) => c + 1);
+        setAttemptsRemaining(typeof data?.attemptsRemaining === 'number' ? data.attemptsRemaining : null);
+        setError(data?.error || 'Login failed. Please check your credentials.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -44,83 +133,221 @@ export default function LoginPage() {
 
   return (
     <>
-      <div className="login-bg-decor">
-        <div className="blob tl"></div>
-        <div className="blob br"></div>
-        <div className="blob bl"></div>
-        <i className="fas fa-plus" style={{ top: '12%', left: '10%' }}></i>
-        <i className="fas fa-plus" style={{ top: '78%', left: '18%' }}></i>
-        <i className="fas fa-plus" style={{ top: '20%', right: '12%' }}></i>
-        <i className="fas fa-plus" style={{ top: '85%', right: '20%' }}></i>
+      <div className="login-page-decor">
+        <div className="page-blob tl"></div>
+        <div className="page-blob br"></div>
+        <div className="page-blob mid"></div>
+        <i className="fas fa-plus" style={{ top: '8%', left: '6%' }}></i>
+        <i className="fas fa-plus" style={{ top: '18%', right: '10%' }}></i>
+        <i className="fas fa-plus" style={{ top: '50%', left: '4%' }}></i>
+        <i className="fas fa-plus" style={{ top: '88%', left: '14%' }}></i>
+        <i className="fas fa-plus" style={{ top: '72%', right: '6%' }}></i>
+        <i className="fas fa-plus" style={{ top: '92%', right: '18%' }}></i>
       </div>
 
-      <div className="login-card-new">
-        <div className="login-brand-badge">
-          <img src="/Logo/logo.jpg" alt="PAMET Logo" />
-        </div>
-        <h1>PAMET Cavite Chapter</h1>
-        <p className="login-subtitle">Sign in to your account</p>
+      <div className="login-shell">
+        <aside className="login-brand-panel">
+          <Link to="/" className="login-back-home">
+            <i className="fas fa-arrow-left"></i> Back to Home
+          </Link>
 
-        {error && <div className="login-error-banner">{error}</div>}
+          <div className="login-bg-decor">
+            <div className="blob tl"></div>
+            <div className="blob br"></div>
+            <i className="fas fa-plus" style={{ top: '14%', left: '12%' }}></i>
+            <i className="fas fa-plus" style={{ top: '82%', left: '20%' }}></i>
+            <i className="fas fa-plus" style={{ top: '24%', right: '14%' }}></i>
+            <i className="fas fa-plus" style={{ top: '70%', right: '10%' }}></i>
+          </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="login-field-group">
-            <label htmlFor="email">Email Address</label>
-            <div className="login-input-wrap">
-              <i className="fas fa-envelope field-icon"></i>
-              <input
-                id="email"
-                type="email"
-                placeholder="Enter your email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
+          <div className="login-brand-content">
+            <div className="login-brand-badge">
+              <img src="/Logo/logo.jpg" alt="PAMET Logo" />
+            </div>
+            <h1>PAMET Cavite Chapter</h1>
+            <p className="login-brand-tagline">
+              The official portal of the Philippine Association of Medical Technologists,
+              Cavite Chapter — serving members since 1963.
+            </p>
+
+            <ul className="login-feature-list">
+              <li>
+                <span className="login-feature-icon"><i className="fas fa-id-card"></i></span>
+                <div>
+                  <strong>Manage your membership</strong>
+                  <span>View your profile, dues, and CPD credit records anytime.</span>
+                </div>
+              </li>
+              <li>
+                <span className="login-feature-icon"><i className="fas fa-calendar-check"></i></span>
+                <div>
+                  <strong>Stay in the loop</strong>
+                  <span>Get updates on chapter events, seminars, and activities.</span>
+                </div>
+              </li>
+              <li>
+                <span className="login-feature-icon"><i className="fas fa-users"></i></span>
+                <div>
+                  <strong>Connect with the community</strong>
+                  <span>Network with fellow medical technologists across Cavite.</span>
+                </div>
+              </li>
+              <li>
+                <span className="login-feature-icon"><i className="fas fa-bullhorn"></i></span>
+                <div>
+                  <strong>Never miss an announcement</strong>
+                  <span>Official news and headlines, delivered straight to your dashboard.</span>
+                </div>
+              </li>
+            </ul>
+
+            <div className="login-stats-row">
+              <div className="login-stat">
+                <strong>60+</strong>
+                <span>Years of Service</span>
+              </div>
+              <div className="login-stat">
+                <strong>500+</strong>
+                <span>Active Members</span>
+              </div>
+              <div className="login-stat">
+                <strong>PRC</strong>
+                <span>Accredited Chapter</span>
+              </div>
             </div>
           </div>
+        </aside>
 
-          <div className="login-field-group">
-            <label htmlFor="password">Password</label>
-            <div className="login-input-wrap">
-              <i className="fas fa-lock field-icon"></i>
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-              <button
-                type="button"
-                className="toggle-visibility"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
-              </button>
+        <section className="login-form-panel">
+          <div className="login-card-new">
+            <div className="login-brand-badge login-brand-badge-mobile">
+              <img src="/Logo/logo.jpg" alt="PAMET Logo" />
             </div>
+            <h2>Welcome back</h2>
+            <p className="login-subtitle">Sign in to your account to continue</p>
+
+            {error && <div className="login-error-banner">{error}</div>}
+
+            {isLocked && (
+              <div className="login-lockout-banner">
+                <i className="fas fa-lock"></i>
+                Try again in <strong>{formatCountdown(lockSecondsLeft)}</strong>
+              </div>
+            )}
+
+            {!isLocked && attemptsRemaining !== null && attemptsRemaining <= 3 && (
+              <div className="login-attempts-banner">
+                <i className="fas fa-triangle-exclamation"></i>
+                {attemptsRemaining > 0
+                  ? `${attemptsRemaining} attempt${attemptsRemaining === 1 ? '' : 's'} remaining before this account is temporarily locked.`
+                  : 'Account locked due to too many failed attempts.'}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit}>
+              <fieldset className="login-fieldset" disabled={isLocked}>
+                <div className="login-field-group">
+                  <label htmlFor="email">Email Address</label>
+                  <div className="login-input-wrap">
+                    <i className="fas fa-envelope field-icon"></i>
+                    <input
+                      id="email"
+                      type="email"
+                      placeholder="Enter your email address"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="login-field-group">
+                  <label htmlFor="password">Password</label>
+                  <div className="login-input-wrap">
+                    <i className="fas fa-lock field-icon"></i>
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="toggle-visibility"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                    </button>
+                  </div>
+                </div>
+
+                {captcha && (
+                  <div className="login-field-group">
+                    <label htmlFor="captchaInput">
+                      <i className="fas fa-shield-halved"></i> Verify you're human — enter the code below
+                    </label>
+                    <div className="login-captcha-row">
+                      <div className="login-captcha-code" aria-hidden="true">
+                        {captcha.glyphs.map((g, i) => (
+                          <span key={i} style={{ transform: `rotate(${g.rotate}deg) translateY(${g.offsetY}px)` }}>
+                            {g.ch}
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="login-captcha-refresh"
+                        onClick={() => { setCaptcha(randomCaptcha()); setCaptchaInput(''); }}
+                        aria-label="Get a new code"
+                      >
+                        <i className="fas fa-rotate"></i>
+                      </button>
+                    </div>
+                    <div className="login-input-wrap">
+                      <i className="fas fa-keyboard field-icon"></i>
+                      <input
+                        id="captchaInput"
+                        type="text"
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        placeholder="Type the code shown above"
+                        value={captchaInput}
+                        onChange={(e) => setCaptchaInput(e.target.value)}
+                        required
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="login-options-row">
+                  <label className="login-remember">
+                    <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+                    Remember me
+                  </label>
+                  <a href="#forgot" className="login-forgot" onClick={(e) => { e.preventDefault(); setShowForgotModal(true); }}>Forgot password?</a>
+                </div>
+
+                <button type="submit" className="login-submit-btn" disabled={submitting || isLocked}>
+                  <i className="fas fa-sign-in-alt"></i>
+                  {submitting ? 'Signing in…' : isLocked ? `Locked (${formatCountdown(lockSecondsLeft)})` : 'Sign In'}
+                </button>
+              </fieldset>
+            </form>
+
+            <div className="login-divider">or</div>
+
+            <div className="login-register-row">
+              Don't have an account? <Link to="/register">Register here</Link>
+            </div>
+
+            <p className="login-footnote">
+              <i className="fas fa-shield-alt"></i> Your information is kept secure and confidential.
+            </p>
           </div>
-
-          <div className="login-options-row">
-            <label className="login-remember">
-              <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-              Remember me
-            </label>
-            <a href="#forgot" className="login-forgot" onClick={(e) => { e.preventDefault(); setShowForgotModal(true); }}>Forgot password?</a>
-          </div>
-
-          <button type="submit" className="login-submit-btn" disabled={submitting}>
-            <i className="fas fa-sign-in-alt"></i>
-            {submitting ? 'Signing in…' : 'Sign In'}
-          </button>
-        </form>
-
-        <div className="login-divider">or</div>
-
-        <div className="login-register-row">
-          Don't have an account? <Link to="/register">Register here</Link>
-        </div>
+        </section>
       </div>
 
       {showForgotModal && <ForgotPasswordModal onClose={() => setShowForgotModal(false)} />}

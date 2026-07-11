@@ -41,14 +41,14 @@ function calculateAmountDue(coverageMonths) {
 }
 
 /**
- * Generates a unique renewal number like "2026-REN-00123".
+ * Generates a unique renewal number like "2026-CAV-0000".
  */
 async function generateRenewalNo() {
   const year = new Date().getFullYear();
 
   for (let attempt = 0; attempt < 5; attempt++) {
-    const randomPart = String(Math.floor(Math.random() * 99999)).padStart(5, '0');
-    const candidate = `${year}-REN-${randomPart}`;
+    const randomPart = String(Math.floor(Math.random() * 9999)).padStart(4, '0');
+    const candidate = `${year}-CAV-${randomPart}`;
 
     const { data, error } = await supabase
       .from('renewals')

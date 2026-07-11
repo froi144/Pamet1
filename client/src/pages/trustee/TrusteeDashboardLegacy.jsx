@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useProfileAvatar } from '../../hooks/useProfileAvatar';
+import { useMobileSidebar } from '../../hooks/useMobileSidebar';
 
 /**
  * Trustee Dashboard — renders the EXACT original trustee-dashboard.html
@@ -13,6 +14,7 @@ import { useProfileAvatar } from '../../hooks/useProfileAvatar';
 export default function TrusteeDashboardLegacy() {
   const { user, logout } = useAuth();
   const avatarUrl = useProfileAvatar('/trustee');
+  const { sidebarOpen, toggleSidebar, closeSidebar } = useMobileSidebar();
 
   useEffect(() => {
     // Bridge real auth into the legacy script's expected localStorage keys.
@@ -65,6 +67,9 @@ export default function TrusteeDashboardLegacy() {
   return (
     <>
       <header className="top-header">
+        <button className="mobile-sidebar-toggle" onClick={toggleSidebar} aria-label="Toggle navigation menu">
+          <i className="fas fa-bars"></i>
+        </button>
         <div className="top-header-content">
           <div className="top-header-title">PHILIPPINE ASSOCIATION OF MEDICAL TECHNOLOGISTS, INC.</div>
           <div className="top-header-subtitle">Cavite Chapter</div>
@@ -111,7 +116,7 @@ export default function TrusteeDashboardLegacy() {
         </div>
       </header>
 
-      <aside className="expanded-sidebar">
+      <aside className={`expanded-sidebar${sidebarOpen ? ' sidebar-open' : ''}`}>
         <div className="sidebar-header">
           <img src="/Logo/logo.jpg" alt="PAMET Logo" className="sidebar-logo" />
           <div className="sidebar-header-text">
@@ -120,7 +125,7 @@ export default function TrusteeDashboardLegacy() {
           </div>
         </div>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" onClick={closeSidebar}>
           <a href="#dashboard" className="expanded-nav-item home-item active">
             <i className="fas fa-home nav-icon"></i>
             <span className="nav-text">Dashboard</span>
@@ -177,6 +182,8 @@ export default function TrusteeDashboardLegacy() {
           </div>
         </nav>
       </aside>
+
+      <div className={`sidebar-backdrop${sidebarOpen ? ' open' : ''}`} onClick={closeSidebar}></div>
 
       <main className="main-content">
         <div id="trusteeContent"></div>

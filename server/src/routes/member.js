@@ -7,6 +7,11 @@ const upload = require('../middleware/upload');
 const { uploadFile, getSignedUrl } = require('../services/storage');
 const { generateRenewalNo, calculateAmountDue } = require('../utils/idGenerators');
 const attachMessagingRoutes = require('../utils/attachMessagingRoutes');
+const {
+  getMemberMembershipStatus,
+  requireNotLocked,
+  requireActiveForRegistration
+} = require('../utils/membershipStatus');
 
 router.use(authenticate, requireRole('member'));
 
@@ -98,11 +103,27 @@ router.get('/renewals', async (req, res) => {
 });
 
 /**
+ * GET /api/member/membership-status
+ * Where this member stands relative to their 5-year coverage cap and the
+ * 7-day post-expiry grace period. Deliberately NOT gated by requireNotLocked
+ * — a locked-out member still needs this to know why/what to do.
+ */
+router.get('/membership-status', async (req, res) => {
+  try {
+    const status = await getMemberMembershipStatus(req.user.sub);
+    return res.json(status);
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'Failed to load membership status.' });
+  }
+});
+
+/**
  * GET /api/member/payment-history
  * This member's real payment trail: their original membership application
  * payment, plus every renewal payment they've submitted since.
  */
-router.get('/payment-history', async (req, res) => {
+router.get('/payment-history', requireNotLocked, async (req, res) => {
   try {
     const { data: profile, error: profileErr } = await supabase
       .from('member_profiles')
@@ -166,6 +187,22 @@ router.post(
         return res.status(400).json({ error: 'Coverage must be between 1 and 5 years.' });
       }
 
+      // A member can never bank more than 5 years of future coverage — cap
+      // how many more months they're allowed to add on top of what they
+      // already have banked ahead of today.
+      const membershipStatus = await getMemberMembershipStatus(req.user.sub);
+      if (coverageMonths > membershipStatus.maxAdditionalMonths) {
+        if (membershipStatus.maxAdditionalMonths === 0) {
+          return res.status(400).json({
+            error: `You already have the maximum 5 years of coverage banked (valid until ${membershipStatus.validUntil}). You can renew again once your remaining coverage drops below 5 years.`
+          });
+        }
+        const maxYears = membershipStatus.maxAdditionalMonths / 12;
+        return res.status(400).json({
+          error: `You currently have ${(membershipStatus.bankedMonths / 12).toFixed(1).replace(/\.0$/, '')} year(s) of active coverage remaining. You can renew for up to ${maxYears} more year(s) to stay within the 5-year maximum.`
+        });
+      }
+
       const proofFile = req.files?.proofOfPayment?.[0];
       if (!proofFile) return res.status(400).json({ error: 'Proof of payment is required.' });
 
@@ -211,7 +248,7 @@ router.post(
  * to past once its date has elapsed. Includes whether the member has
  * volunteered for each (upcoming scope only).
  */
-router.get('/events', async (req, res) => {
+router.get('/events', requireNotLocked, async (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);
     const scope = req.query.scope === 'past' ? 'past' : 'upcoming';
@@ -247,7 +284,7 @@ router.get('/events', async (req, res) => {
  * POST /api/member/events/:id/volunteer
  * Member signs up to volunteer for an event.
  */
-router.post('/events/:id/volunteer', async (req, res) => {
+router.post('/events/:id/volunteer', requireNotLocked, requireActiveForRegistration, async (req, res) => {
   try {
     const { error } = await supabase
       .from('event_volunteers')
@@ -270,7 +307,7 @@ router.post('/events/:id/volunteer', async (req, res) => {
  * Open/upcoming CPD activities the member can register for, plus whether
  * they've already registered for each.
  */
-router.get('/cpd-activities', async (req, res) => {
+router.get('/cpd-activities', requireNotLocked, async (req, res) => {
   try {
     const { data: activities, error } = await supabase
       .from('cpd_activities')
@@ -299,7 +336,7 @@ router.get('/cpd-activities', async (req, res) => {
  * GET /api/member/cpd-registrations
  * This member's own CPD registrations (for the "My Registered Activities" table).
  */
-router.get('/cpd-registrations', async (req, res) => {
+router.get('/cpd-registrations', requireNotLocked, async (req, res) => {
   try {
     const { data, error } = await supabase
       .from('cpd_participants')
@@ -319,7 +356,7 @@ router.get('/cpd-registrations', async (req, res) => {
  * POST /api/member/cpd-activities/:id/register
  * Member registers for a CPD activity.
  */
-router.post('/cpd-activities/:id/register', async (req, res) => {
+router.post('/cpd-activities/:id/register', requireNotLocked, requireActiveForRegistration, async (req, res) => {
   try {
     const { data: activity, error: fetchErr } = await supabase
       .from('cpd_activities')
@@ -391,7 +428,7 @@ router.patch('/renewals/:id/resubmit', upload.single('proofOfPayment'), async (r
  * GET /api/member/announcements
  * Published, non-expired announcements visible to members.
  */
-router.get('/announcements', async (req, res) => {
+router.get('/announcements', requireNotLocked, async (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10);
     const { data, error } = await supabase
@@ -428,6 +465,12 @@ router.get('/documents/signed-url', async (req, res) => {
 
 // ── Private Messaging (shared across every role — member, trustee,
 // treasurer, secretary, pro) ─────────────────────────────────────────────
-attachMessagingRoutes(router);
+// Mounted on a sub-router so it inherits req.user from the routes above but
+// still gets the member-only "locked after 7-day grace period" gate, without
+// touching the shared attachMessagingRoutes helper other roles also use.
+const messagingRouter = express.Router();
+messagingRouter.use(requireNotLocked);
+attachMessagingRoutes(messagingRouter);
+router.use(messagingRouter);
 
 module.exports = router;

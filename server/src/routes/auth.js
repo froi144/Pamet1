@@ -5,13 +5,16 @@ const supabase = require('../config/supabase');
 const { comparePassword, hashPassword, signToken } = require('../services/auth');
 const { authenticate } = require('../middleware/authenticate');
 const { sendEmail, passwordResetTemplate } = require('../services/mailer');
+const { checkIp, checkEmailLock, recordFailedAttempt, resetAttempts } = require('../middleware/loginRateLimit');
 
 /**
  * POST /api/auth/login
  * Body: { email, password }
  * Works for all roles: member, trustee, treasurer, secretary, pro.
+ * Protected against brute-force guessing by an IP throttle and a
+ * per-email lockout (see middleware/loginRateLimit.js).
  */
-router.post('/login', async (req, res) => {
+router.post('/login', checkIp, checkEmailLock, async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -25,11 +28,18 @@ router.post('/login', async (req, res) => {
       .maybeSingle();
 
     if (error) throw error;
-    if (!user) return res.status(401).json({ error: 'Invalid email or password.' });
+    if (!user) {
+      const { attemptsRemaining, locked, retryAfterSeconds } = recordFailedAttempt(email);
+      return res.status(401).json({ error: 'Invalid email or password.', attemptsRemaining, locked, retryAfterSeconds });
+    }
 
     const passwordOk = await comparePassword(password, user.password_hash);
-    if (!passwordOk) return res.status(401).json({ error: 'Invalid email or password.' });
+    if (!passwordOk) {
+      const { attemptsRemaining, locked, retryAfterSeconds } = recordFailedAttempt(email);
+      return res.status(401).json({ error: 'Invalid email or password.', attemptsRemaining, locked, retryAfterSeconds });
+    }
 
+    resetAttempts(email);
     const token = signToken(user);
 
     return res.json({

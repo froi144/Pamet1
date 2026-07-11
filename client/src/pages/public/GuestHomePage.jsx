@@ -101,14 +101,24 @@ export default function GuestHomePage() {
           </a>
         </nav>
 
-        <a
-          href="/login"
-          className="guest-login-button"
-          onClick={(e) => { e.preventDefault(); navigate('/login'); }}
-        >
-          <i className="fas fa-right-to-bracket"></i>
-          <span>Login</span>
-        </a>
+        <div className="guest-topnav-actions">
+          <a
+            href="/login"
+            className="guest-login-button"
+            onClick={(e) => { e.preventDefault(); navigate('/login'); }}
+          >
+            <i className="fas fa-right-to-bracket"></i>
+            <span>Login</span>
+          </a>
+          <a
+            href="registration.html"
+            className="guest-join-button"
+            onClick={(e) => { e.preventDefault(); navigate('/register'); }}
+          >
+            <i className="fas fa-user-plus"></i>
+            <span>Join Now</span>
+          </a>
+        </div>
       </header>
 
       {/* Content injected by the original script's loadSection() */}

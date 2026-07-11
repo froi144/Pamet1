@@ -84,13 +84,21 @@ async function resolveSignedImages(container) {
     }
 }
 
+function emptyStateHTML(icon, message, hint) {
+    return '<div class="mini-empty-state">' +
+        '<div class="mini-empty-icon"><i class="fas ' + icon + '"></i></div>' +
+        '<p>' + message + '</p>' +
+        (hint ? '<span>' + hint + '</span>' : '') +
+        '</div>';
+}
+
 async function guestLoadAnnouncements() {
     const grid = document.getElementById('guestAnnouncementsGrid');
     try {
         const anns = await guestApiFetch('/public/announcements');
         if (!grid) return;
         if (!anns.length) {
-            grid.innerHTML = '<p style="color:#6b7280;">No announcements posted yet. Please check back soon.</p>';
+            grid.innerHTML = emptyStateHTML('fa-bullhorn', 'No announcements posted yet.', 'Please check back soon.');
             return;
         }
         grid.innerHTML = anns.map(renderPROAnnouncementCard).join('');
@@ -106,7 +114,7 @@ async function guestLoadEvents() {
         const events = await guestApiFetch('/public/events');
         if (!grid) return;
         if (!events.length) {
-            grid.innerHTML = '<p style="color:#6b7280;">No upcoming events posted yet. Please check back soon.</p>';
+            grid.innerHTML = emptyStateHTML('fa-calendar', 'No upcoming events posted yet.', 'Please check back soon.');
             return;
         }
         grid.innerHTML = events.map((ev) => renderPROEventCard(ev, false)).join('');
@@ -122,7 +130,7 @@ async function guestLoadPastEvents() {
         const events = await guestApiFetch('/public/events?scope=past');
         if (!grid) return;
         if (!events.length) {
-            grid.innerHTML = '<p style="color:#6b7280;">No past events yet.</p>';
+            grid.innerHTML = emptyStateHTML('fa-calendar', 'No past events yet.');
             return;
         }
         grid.innerHTML = events.map((ev) => renderPROEventCard(ev, true)).join('');
@@ -138,7 +146,7 @@ async function guestLoadHomeAnnouncements() {
     try {
         const anns = await guestApiFetch('/public/announcements');
         if (!anns.length) {
-            list.innerHTML = '<p style="color:#6b7280;font-size:13px;">No announcements posted yet.</p>';
+            list.innerHTML = emptyStateHTML('fa-bullhorn', 'No announcements posted yet.', 'Check back soon for updates.');
             return;
         }
         list.innerHTML = anns.slice(0, 4).map((a) =>
@@ -592,11 +600,17 @@ function renderHeroSlides() {
             <img src="${slide.image}" alt="${slide.title}" class="hero-slide-image">
             <div class="hero-slide-overlay">
                 <div class="hero-slide-content">
+                    <span class="hero-eyebrow"><i class="fas fa-microscope"></i> PAMET Cavite Chapter · Est. 1963</span>
                     <h2>${slide.title}</h2>
                     <p>${slide.subtitle}</p>
                     <div class="hero-slide-actions">
                         <a href="#about" data-section-link="about" class="hero-button hero-button-primary">${slide.primaryAction}</a>
                         <a href="#people" data-section-link="people" class="hero-button hero-button-secondary">${slide.secondaryAction}</a>
+                    </div>
+                    <div class="hero-trust-strip">
+                        <span class="hero-trust-item"><i class="fas fa-shield-alt"></i> PRC-Accredited Organization</span>
+                        <span class="hero-trust-item"><i class="fas fa-graduation-cap"></i> Continuing Education</span>
+                        <span class="hero-trust-item"><i class="fas fa-globe-asia"></i> Nationwide &amp; International Network</span>
                     </div>
                 </div>
             </div>
@@ -626,78 +640,102 @@ function getDashboardContent() {
             </div>
         </section>
 
-        <section class="home-feature-grid">
-            <article class="home-feature-card">
-                <div class="home-feature-icon"><i class="fas fa-address-card"></i></div>
-                <div>
+        <section class="landing-section">
+            <div class="landing-section-header">
+                <span class="landing-section-eyebrow">Why PAMET Cavite</span>
+                <h2 class="landing-section-title">Built for Every Medical Technologist</h2>
+                <p class="landing-section-subtitle">From day-one licensure support to national and international recognition, PAMET Cavite Chapter walks with you at every stage of your professional journey.</p>
+            </div>
+            <div class="why-join-grid">
+                <article class="why-join-card">
+                    <div class="why-join-icon"><i class="fas fa-address-card"></i></div>
                     <h3>Member Benefits</h3>
                     <p>Access exclusive resources, chapter updates, membership guidance, and professional support.</p>
-                </div>
-            </article>
-            <article class="home-feature-card">
-                <div class="home-feature-icon"><i class="fas fa-calendar-check"></i></div>
-                <div>
+                </article>
+                <article class="why-join-card">
+                    <div class="why-join-icon"><i class="fas fa-calendar-check"></i></div>
                     <h3>Upcoming Events</h3>
                     <p>Register for local and national PAMET events, meetings, and chapter-based activities.</p>
-                </div>
-            </article>
-            <article class="home-feature-card">
-                <div class="home-feature-icon"><i class="fas fa-globe"></i></div>
-                <div>
+                </article>
+                <article class="why-join-card">
+                    <div class="why-join-icon"><i class="fas fa-globe"></i></div>
                     <h3>International Events</h3>
                     <p>Connect with global laboratory science professionals and attend international conferences.</p>
-                </div>
-            </article>
+                </article>
+                <article class="why-join-card">
+                    <div class="why-join-icon"><i class="fas fa-graduation-cap"></i></div>
+                    <h3>Continuing Education</h3>
+                    <p>Grow your competencies through seminars, conventions, and CPD-accredited training programs.</p>
+                </article>
+            </div>
         </section>
 
-        <section class="home-bottom-grid">
-            <article class="home-panel">
-                <div class="home-panel-header">
-                    <div class="home-panel-title-wrap">
-                        <div class="home-panel-title-icon"><i class="fas fa-bullhorn"></i></div>
-                        <h3>Public Announcements</h3>
+        <section class="landing-section">
+            <div class="landing-updates-header">
+                <div>
+                    <h2>Latest From PAMET Cavite</h2>
+                    <p>Announcements, the 2026 calendar of activities, and this quarter's professional spotlight.</p>
+                </div>
+                <a href="#headlines" data-section-link="headlines" class="home-panel-action">View All Announcements</a>
+            </div>
+            <section class="home-bottom-grid">
+                <article class="home-panel">
+                    <div class="home-panel-header">
+                        <div class="home-panel-title-wrap">
+                            <div class="home-panel-title-icon"><i class="fas fa-bullhorn"></i></div>
+                            <h3>Public Announcements</h3>
+                        </div>
+                        <a href="#headlines" data-section-link="headlines" class="home-panel-action">View All</a>
                     </div>
-                    <a href="#headlines" data-section-link="headlines" class="home-panel-action">View All</a>
-                </div>
-                <div class="announcement-list" id="homeAnnouncementList">
-                    <p style="color:#6b7280;font-size:13px;">Loading announcements…</p>
-                </div>
-            </article>
+                    <div class="announcement-list" id="homeAnnouncementList">
+                        <p style="color:#6b7280;font-size:13px;">Loading announcements…</p>
+                    </div>
+                </article>
 
-            <article class="home-panel calendar-panel">
-                <div class="home-panel-header">
-                    <div class="home-panel-title-wrap">
-                        <div class="home-panel-title-icon"><i class="fas fa-calendar-alt"></i></div>
-                        <h3>Calendar of Events</h3>
+                <article class="home-panel calendar-panel">
+                    <div class="home-panel-header">
+                        <div class="home-panel-title-wrap">
+                            <div class="home-panel-title-icon"><i class="fas fa-calendar-alt"></i></div>
+                            <h3>Calendar of Events</h3>
+                        </div>
+                        <a href="#" onclick="event.preventDefault(); openModal('${siteData.calendarImage}', 'Calendar of Activities', '2026', 'Cavite Chapter', 'View the complete calendar of PAMET Cavite Chapter activities for 2026.');" class="home-panel-action">View Calendar</a>
                     </div>
-                    <a href="#" onclick="event.preventDefault(); openModal('${siteData.calendarImage}', 'Calendar of Activities', '2026', 'Cavite Chapter', 'View the complete calendar of PAMET Cavite Chapter activities for 2026.');" class="home-panel-action">View Calendar</a>
-                </div>
-                <div class="calendar-panel-content">
-                    <img src="${siteData.calendarImage}" alt="Calendar of Events" class="calendar-panel-image" onclick="openModal('${siteData.calendarImage}', 'Calendar of Activities', '2026', 'Cavite Chapter', 'View the complete calendar of PAMET Cavite Chapter activities for 2026.');" style="cursor: pointer;">
-                    <div class="calendar-panel-text">
-                        <span class="content-badge">Cavite Chapter</span>
-                        <h4>Calendar of Events</h4>
-                        <p>The main dashboard highlights the local PAMET content into clear visual sections for members and visitors.</p>
+                    <div class="calendar-panel-content">
+                        <img src="${siteData.calendarImage}" alt="Calendar of Events" class="calendar-panel-image" onclick="openModal('${siteData.calendarImage}', 'Calendar of Activities', '2026', 'Cavite Chapter', 'View the complete calendar of PAMET Cavite Chapter activities for 2026.');" style="cursor: pointer;">
+                        <div class="calendar-panel-text">
+                            <span class="content-badge">Cavite Chapter</span>
+                            <h4>Calendar of Events</h4>
+                            <p>The main dashboard highlights the local PAMET content into clear visual sections for members and visitors.</p>
+                        </div>
                     </div>
-                </div>
-            </article>
+                </article>
 
-            <article class="home-panel spotlight-panel">
-                <div class="home-panel-header">
-                    <div class="home-panel-title-wrap">
-                        <div class="home-panel-title-icon"><i class="fas fa-user"></i></div>
-                        <h3>Professional Spotlight</h3>
+                <article class="home-panel spotlight-panel">
+                    <div class="home-panel-header">
+                        <div class="home-panel-title-wrap">
+                            <div class="home-panel-title-icon"><i class="fas fa-user"></i></div>
+                            <h3>Professional Spotlight</h3>
+                        </div>
                     </div>
-                </div>
-                <div class="spotlight-card" onclick="openSpotlightModal()">
-                    <img src="Professional Spotlight/Dr. Fedelyn P. Estrella.png" alt="Dr. Fedelyn P. Estrella" class="spotlight-avatar">
-                    <div class="spotlight-summary">
-                        <h4>Dr. Fedelyn P. Estrella</h4>
-                        <p>Chapter President of PAMET Cavite Chapter (2026), Pioneer Red Cross Council Member, and National Community Outreach Award Winner. Click to view full profile and achievements.</p>
-                        <button class="home-panel-button" type="button">View Profile</button>
+                    <div class="spotlight-card" onclick="openSpotlightModal()">
+                        <img src="Professional Spotlight/Dr. Fedelyn P. Estrella.png" alt="Dr. Fedelyn P. Estrella" class="spotlight-avatar">
+                        <div class="spotlight-summary">
+                            <h4>Dr. Fedelyn P. Estrella</h4>
+                            <p>Chapter President of PAMET Cavite Chapter (2026), Pioneer Red Cross Council Member, and National Community Outreach Award Winner. Click to view full profile and achievements.</p>
+                            <button class="home-panel-button" type="button">View Profile</button>
+                        </div>
                     </div>
-                </div>
-            </article>
+                </article>
+            </section>
+        </section>
+
+        <section class="landing-section landing-cta-banner">
+            <h2 class="landing-cta-title">Ready to Advance Your Career in Medical Laboratory Science?</h2>
+            <p class="landing-cta-subtitle">Join hundreds of Cavite-based Medical Technologists in a professional community built on integrity, continuing education, and nationwide advocacy.</p>
+            <div class="landing-cta-actions">
+                <a href="registration.html" class="landing-cta-btn landing-cta-btn-primary"><i class="fas fa-user-plus"></i> Join PAMET Cavite</a>
+                <a href="#about" data-section-link="about" class="landing-cta-btn landing-cta-btn-secondary"><i class="fas fa-circle-info"></i> Learn More</a>
+            </div>
         </section>
     `;
 }
@@ -864,41 +902,50 @@ function getInternationalContent() {
 
 function getAboutContent() {
     return `
-        <!-- Floating Buttons Container -->
-        <div class="floating-buttons-wrapper">
-            <button class="floating-arrow-btn" onclick="toggleFloatingButtons()" title="Show/Hide Menu">
-                <i class="fas fa-chevron-down"></i>
-            </button>
-            <div class="fixed-floating-buttons" id="floatingButtonsContainer">
-                <button class="fixed-floating-btn" onclick="showAboutContent('vision')">
-                    <i class="fas fa-image"></i> PAMET Logo
-                </button>
-                <button class="fixed-floating-btn" onclick="showAboutContent('hymn')">
-                    <i class="fas fa-music"></i> PAMET Hymn
-                </button>
-                <button class="fixed-floating-btn" onclick="showAboutContent('prayers')">
-                    <i class="fas fa-praying-hands"></i> PAMET Prayers
-                </button>
-            </div>
+        <div class="landing-section-header" style="margin-bottom:28px;">
+            <span class="landing-section-eyebrow">About Us</span>
+            <h1 class="landing-section-title">About PAMET Cavite</h1>
+            <p class="landing-section-subtitle">Our vision, mission, core values, and code of ethics guiding every Medical Technologist in the Cavite Chapter.</p>
         </div>
+
+        <!-- Hero Banner -->
+        <section class="about-hero-banner">
+            <div class="about-hero-info">
+                <span class="about-hero-eyebrow"><i class="fas fa-shield-alt"></i> Est. 1963 · PRC-Accredited</span>
+                <h2>The Only Accredited Voice of Filipino Medical Technologists</h2>
+                <p>PAMET is a non-stock, non-profit professional organization dedicated to advancing Medical Laboratory Science and empowering every member through continuing education, advocacy, and a nationwide professional network.</p>
+                <div class="about-hero-facts">
+                    <div class="about-hero-fact"><strong>1963</strong><span>Founded</span></div>
+                    <div class="about-hero-fact"><strong>Non-Stock</strong><span>Non-Profit Org</span></div>
+                    <div class="about-hero-fact"><strong>PRC</strong><span>Accredited</span></div>
+                    <div class="about-hero-fact"><strong>Cavite</strong><span>Local Chapter</span></div>
+                </div>
+            </div>
+            <div class="about-hero-visual">
+                <div class="about-hero-seal-ring">
+                    <img src="Logo/logo.jpg" alt="PAMET Seal" class="about-hero-seal-img">
+                </div>
+            </div>
+        </section>
 
         <!-- Main Display Area -->
         <div id="aboutMainDisplay" class="about-main-display">
-            <!-- Vision and Mission Row -->
-            <section class="about-simple-row">
-                <article class="about-simple-card">
-                    <div class="simple-icon-circle">
-                        <i class="fas fa-eye"></i>
+
+            <!-- Vision and Mission -->
+            <section class="about-split-grid">
+                <article class="about-split-card">
+                    <div class="about-split-icon"><i class="fas fa-eye"></i></div>
+                    <div class="about-split-body">
+                        <h3>Our Vision</h3>
+                        <p>PAMET shall be the constant prime mover in advancing the Medical Laboratory Science profession for the continuous growth and development of its members.</p>
                     </div>
-                    <h3>Vision</h3>
-                    <p>PAMET shall be the constant prime mover in advancing the Medical Laboratory Science profession for the continuous growth and development of its members.</p>
                 </article>
-                <article class="about-simple-card">
-                    <div class="simple-icon-circle">
-                        <i class="fas fa-flag"></i>
+                <article class="about-split-card accent-deep">
+                    <div class="about-split-icon"><i class="fas fa-flag"></i></div>
+                    <div class="about-split-body">
+                        <h3>Our Mission</h3>
+                        <p>To realize its vision, PAMET shall be an association that will uphold professional core values; develop and sustain comprehensive programs to enhance competencies of the Medical Laboratory Science professionals; collaborate with the different stakeholders of health and make its services important to the beneficiaries of its services.</p>
                     </div>
-                    <h3>Mission</h3>
-                    <p>To realize its vision, PAMET shall be an association that will uphold professional core values; develop and sustain comprehensive programs to enhance competencies of the Medical Laboratory Science professionals; collaborate with the different stakeholders of health and make its services important to the beneficiaries of its services.</p>
                 </article>
             </section>
 
@@ -908,48 +955,51 @@ function getAboutContent() {
                     <i class="fas fa-info-circle"></i>
                     What is PAMET?
                 </h2>
-                <div class="simple-grid">
-                    <article class="simple-item-card">
-                        <div class="simple-item-icon">
-                            <i class="fas fa-building"></i>
-                        </div>
-                        <div class="simple-item-content">
-                            <h4>Prof Org</h4>
-                            <p>is the only accredited professional organization for registered Medical Laboratory Science/med tech in the Philippines. It is a non-stock, non-profit organization dedicated to the welfare and advancement of its members.</p>
-                        </div>
-                    </article>
-                    <article class="simple-item-card">
-                        <div class="simple-item-icon">
-                            <i class="fas fa-graduation-cap"></i>
-                        </div>
-                        <div class="simple-item-content">
-                            <h4>Cont Ed</h4>
-                            <p>provides opportunities for professional development through seminars, conventions, and training programs that enhance the competencies and skills of Medical Laboratory Science professionals.</p>
-                        </div>
-                    </article>
-                    <article class="simple-item-card">
-                        <div class="simple-item-icon">
-                            <i class="fas fa-gavel"></i>
-                        </div>
-                        <div class="simple-item-content">
-                            <h4>PAMET</h4>
-                            <p>actively represents the interests of Medical Technologists at national and international levels, influencing healthcare policies and ensuring professional recognition and fair compensation.</p>
-                        </div>
-                    </article>
-                    <article class="simple-item-card">
-                        <div class="simple-item-icon">
-                            <i class="fas fa-network-wired"></i>
-                        </div>
-                        <div class="simple-item-content">
-                            <h4>Prof Network</h4>
-                            <p>connects you with a robust team of peers and mentors through events and activities that provide opportunities for collaboration, career advancement, and professional growth.</p>
-                        </div>
-                    </article>
+                <div class="about-intro-grid">
+                    <p class="about-intro-copy">PAMET is the <strong>only accredited professional organization</strong> for registered Medical Laboratory Science practitioners in the Philippines — built on continuing education, advocacy, and community.</p>
+                    <div class="simple-grid">
+                        <article class="simple-item-card">
+                            <div class="simple-item-icon">
+                                <i class="fas fa-building"></i>
+                            </div>
+                            <div class="simple-item-content">
+                                <h4>Prof Org</h4>
+                                <p>is the only accredited professional organization for registered Medical Laboratory Science/med tech in the Philippines. It is a non-stock, non-profit organization dedicated to the welfare and advancement of its members.</p>
+                            </div>
+                        </article>
+                        <article class="simple-item-card">
+                            <div class="simple-item-icon">
+                                <i class="fas fa-graduation-cap"></i>
+                            </div>
+                            <div class="simple-item-content">
+                                <h4>Cont Ed</h4>
+                                <p>provides opportunities for professional development through seminars, conventions, and training programs that enhance the competencies and skills of Medical Laboratory Science professionals.</p>
+                            </div>
+                        </article>
+                        <article class="simple-item-card">
+                            <div class="simple-item-icon">
+                                <i class="fas fa-gavel"></i>
+                            </div>
+                            <div class="simple-item-content">
+                                <h4>PAMET</h4>
+                                <p>actively represents the interests of Medical Technologists at national and international levels, influencing healthcare policies and ensuring professional recognition and fair compensation.</p>
+                            </div>
+                        </article>
+                        <article class="simple-item-card">
+                            <div class="simple-item-icon">
+                                <i class="fas fa-network-wired"></i>
+                            </div>
+                            <div class="simple-item-content">
+                                <h4>Prof Network</h4>
+                                <p>connects you with a robust team of peers and mentors through events and activities that provide opportunities for collaboration, career advancement, and professional growth.</p>
+                            </div>
+                        </article>
+                    </div>
                 </div>
             </section>
 
             <!-- Core Values -->
-            <section class="about-simple-section">
+            <section class="about-values-band">
                 <h2 class="simple-section-title">
                     <i class="fas fa-star"></i>
                     Core Values
@@ -983,99 +1033,116 @@ function getAboutContent() {
                 </div>
             </section>
 
-            <!-- Code of Ethics and Why Join PAMET Row -->
-            <section class="about-simple-row two-cols">
-                <div class="about-simple-section inline">
-                    <h2 class="simple-section-title">
-                        <i class="fas fa-balance-scale"></i>
-                        Code of Ethics
-                    </h2>
+            <!-- Code of Ethics -->
+            <section class="about-simple-section">
+                <h2 class="simple-section-title">
+                    <i class="fas fa-balance-scale"></i>
+                    Code of Ethics
+                </h2>
+                <div class="ethics-section-grid">
                     <p class="simple-intro">PAMET provides the opportunity to uphold the principles, core values, and code of ethics of the profession, advocating the highest standards of professional and ethical practices. The Code of Ethics ensures patient safety and welfare while guiding medical technologists in upholding integrity, competence, and accountability.</p>
-                    <div class="simple-list">
-                        <div class="simple-list-item">
+                    <div class="ethics-timeline">
+                        <div class="ethics-timeline-item">
                             <span class="simple-num">1</span>
                             <p>Accept responsibilities and trust reposed in accordance with the laws</p>
                         </div>
-                        <div class="simple-list-item">
+                        <div class="ethics-timeline-item">
                             <span class="simple-num">2</span>
                             <p>Uphold the law of the land and work within legal framework</p>
                         </div>
-                        <div class="simple-list-item">
+                        <div class="ethics-timeline-item">
                             <span class="simple-num">3</span>
                             <p>Avoid questionable enterprises and maintain professional dignity</p>
                         </div>
-                        <div class="simple-list-item">
+                        <div class="ethics-timeline-item">
                             <span class="simple-num">4</span>
                             <p>Be fair and loyal to employers, colleagues, and patients</p>
                         </div>
-                        <div class="simple-list-item">
+                        <div class="ethics-timeline-item">
                             <span class="simple-num">5</span>
                             <p>Maintain confidentiality of patient information</p>
                         </div>
-                        <div class="simple-list-item">
+                        <div class="ethics-timeline-item">
                             <span class="simple-num">6</span>
                             <p>Promote and advance the profession through continuous learning</p>
                         </div>
-                        <div class="simple-list-item">
+                        <div class="ethics-timeline-item">
                             <span class="simple-num">7</span>
                             <p>Report any violations of ethics to appropriate authorities</p>
                         </div>
-                        <div class="simple-list-item">
+                        <div class="ethics-timeline-item">
                             <span class="simple-num">8</span>
                             <p>Practice with competence, accountability, and patient safety</p>
                         </div>
                     </div>
                 </div>
+            </section>
 
-                <div class="about-simple-section inline">
-                    <h2 class="simple-section-title">
-                        <i class="fas fa-heart"></i>
-                        Why Join PAMET?
-                    </h2>
-                    <div class="simple-benefits-grid">
-                        <div class="simple-benefit-card">
-                            <div class="simple-benefit-icon"><i class="fas fa-certificate"></i></div>
-                            <div>
-                                <h4>Professional Identity</h4>
-                                <p>Establish your professional identity, pride, and independence as a Medical Laboratory Scientist</p>
-                            </div>
-                        </div>
-                        <div class="simple-benefit-card">
-                            <div class="simple-benefit-icon"><i class="fas fa-chalkboard-teacher"></i></div>
-                            <div>
-                                <h4>Skills Enhancement</h4>
-                                <p>Access to comprehensive programs that enhance your competencies and keep you updated</p>
-                            </div>
-                        </div>
-                        <div class="simple-benefit-card">
-                            <div class="simple-benefit-icon"><i class="fas fa-briefcase"></i></div>
-                            <div>
-                                <h4>Career Opportunities</h4>
-                                <p>Open doors to career advancement through referrals, recommendations, and job opportunities</p>
-                            </div>
-                        </div>
-                        <div class="simple-benefit-card">
-                            <div class="simple-benefit-icon"><i class="fas fa-hands-helping"></i></div>
-                            <div>
-                                <h4>Community Support</h4>
-                                <p>Foster camaraderie and support among members, helping you grow personally and professionally</p>
-                            </div>
-                        </div>
-                        <div class="simple-benefit-card">
-                            <div class="simple-benefit-icon"><i class="fas fa-crown"></i></div>
-                            <div>
-                                <h4>Leadership Roles</h4>
-                                <p>Take on leadership positions and influence the direction of the profession</p>
-                            </div>
-                        </div>
-                        <div class="simple-benefit-card">
-                            <div class="simple-benefit-icon"><i class="fas fa-globe-americas"></i></div>
-                            <div>
-                                <h4>Global Connection</h4>
-                                <p>Collaborate with international healthcare organizations and attend global conferences</p>
-                            </div>
-                        </div>
-                    </div>
+            <!-- Why Join PAMET -->
+            <section class="about-simple-section">
+                <h2 class="simple-section-title">
+                    <i class="fas fa-heart"></i>
+                    Why Join PAMET?
+                </h2>
+                <div class="about-benefits-grid">
+                    <article class="about-benefit-card">
+                        <div class="about-benefit-icon"><i class="fas fa-certificate"></i></div>
+                        <h4>Professional Identity</h4>
+                        <p>Establish your professional identity, pride, and independence as a Medical Laboratory Scientist.</p>
+                    </article>
+                    <article class="about-benefit-card">
+                        <div class="about-benefit-icon"><i class="fas fa-chalkboard-teacher"></i></div>
+                        <h4>Skills Enhancement</h4>
+                        <p>Access to comprehensive programs that enhance your competencies and keep you updated.</p>
+                    </article>
+                    <article class="about-benefit-card">
+                        <div class="about-benefit-icon"><i class="fas fa-briefcase"></i></div>
+                        <h4>Career Opportunities</h4>
+                        <p>Open doors to career advancement through referrals, recommendations, and job opportunities.</p>
+                    </article>
+                    <article class="about-benefit-card">
+                        <div class="about-benefit-icon"><i class="fas fa-hands-helping"></i></div>
+                        <h4>Community Support</h4>
+                        <p>Foster camaraderie and support among members, helping you grow personally and professionally.</p>
+                    </article>
+                    <article class="about-benefit-card">
+                        <div class="about-benefit-icon"><i class="fas fa-crown"></i></div>
+                        <h4>Leadership Roles</h4>
+                        <p>Take on leadership positions and influence the direction of the profession.</p>
+                    </article>
+                    <article class="about-benefit-card">
+                        <div class="about-benefit-icon"><i class="fas fa-globe-americas"></i></div>
+                        <h4>Global Connection</h4>
+                        <p>Collaborate with international healthcare organizations and attend global conferences.</p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- Resources -->
+            <section class="about-resource-section">
+                <div class="landing-section-header" style="margin-bottom:20px; max-width:100%; text-align:left; margin-left:0;">
+                    <span class="landing-section-eyebrow">Explore More</span>
+                    <h2 class="landing-section-title" style="font-size:24px;">PAMET Traditions &amp; Symbols</h2>
+                </div>
+                <div class="about-resource-grid">
+                    <button class="about-resource-card" onclick="showAboutContent('vision')">
+                        <div class="about-resource-icon"><i class="fas fa-image"></i></div>
+                        <h4>PAMET Logo</h4>
+                        <p>The meaning behind our official seal and symbols.</p>
+                        <span class="about-resource-card-cta">View Details <i class="fas fa-arrow-right"></i></span>
+                    </button>
+                    <button class="about-resource-card" onclick="showAboutContent('hymn')">
+                        <div class="about-resource-icon"><i class="fas fa-music"></i></div>
+                        <h4>PAMET Hymn</h4>
+                        <p>"Beloved PAMET" — our official chapter hymn.</p>
+                        <span class="about-resource-card-cta">View Details <i class="fas fa-arrow-right"></i></span>
+                    </button>
+                    <button class="about-resource-card" onclick="showAboutContent('prayers')">
+                        <div class="about-resource-icon"><i class="fas fa-praying-hands"></i></div>
+                        <h4>PAMET Prayers</h4>
+                        <p>The Medical Technologist's Prayer.</p>
+                        <span class="about-resource-card-cta">View Details <i class="fas fa-arrow-right"></i></span>
+                    </button>
                 </div>
             </section>
         </div>
@@ -1579,10 +1646,16 @@ function showAboutContent(type) {
         `;
     }
     
+    const backButton = `
+        <button class="about-back-btn" onclick="loadSection('about')">
+            <i class="fas fa-arrow-left"></i> Back to About PAMET Cavite
+        </button>
+    `;
+
     // Fade out, change content, fade in
     mainDisplay.style.opacity = '0';
     setTimeout(() => {
-        mainDisplay.innerHTML = content;
+        mainDisplay.innerHTML = backButton + content;
         mainDisplay.style.opacity = '1';
         // Make images expandable
         makeImagesExpandable();

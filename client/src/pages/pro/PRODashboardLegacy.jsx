@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useProfileAvatar } from '../../hooks/useProfileAvatar';
+import { useMobileSidebar } from '../../hooks/useMobileSidebar';
 
 /**
  * PRO Dashboard — renders the EXACT original PRO-dashboard.html markup and
@@ -9,6 +10,7 @@ import { useProfileAvatar } from '../../hooks/useProfileAvatar';
 export default function PRODashboardLegacy() {
   const { user, logout } = useAuth();
   const avatarUrl = useProfileAvatar('/pro');
+  const { sidebarOpen, toggleSidebar, closeSidebar } = useMobileSidebar();
 
   useEffect(() => {
     localStorage.setItem('PROLoggedIn', 'true');
@@ -60,6 +62,9 @@ export default function PRODashboardLegacy() {
   return (
     <>
       <header className="top-header">
+        <button className="mobile-sidebar-toggle" onClick={toggleSidebar} aria-label="Toggle navigation menu">
+          <i className="fas fa-bars"></i>
+        </button>
         <div className="top-header-content">
           <div className="top-header-title">PHILIPPINE ASSOCIATION OF MEDICAL TECHNOLOGISTS, INC.</div>
           <div className="top-header-subtitle">Cavite Chapter</div>
@@ -106,7 +111,7 @@ export default function PRODashboardLegacy() {
         </div>
       </header>
 
-      <aside className="expanded-sidebar">
+      <aside className={`expanded-sidebar${sidebarOpen ? ' sidebar-open' : ''}`}>
         <div className="sidebar-header">
           <img src="/Logo/logo.jpg" alt="PAMET Logo" className="sidebar-logo" />
           <div className="sidebar-header-text">
@@ -115,7 +120,7 @@ export default function PRODashboardLegacy() {
           </div>
         </div>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" onClick={closeSidebar}>
           <a href="#dashboard" className="expanded-nav-item home-item active">
             <i className="fas fa-home nav-icon"></i>
             <span className="nav-text">Dashboard</span>
@@ -189,6 +194,8 @@ export default function PRODashboardLegacy() {
           </div>
         </nav>
       </aside>
+
+      <div className={`sidebar-backdrop${sidebarOpen ? ' open' : ''}`} onClick={closeSidebar}></div>
 
       <main className="main-content">
         <div id="PROContent"></div>
