@@ -24,6 +24,24 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
+  /**
+   * Offline/mock sign-in used by the Admin portal while the backend is not
+   * wired up yet. Mirrors `login()`'s side effects (persist token + user,
+   * update state) but skips the network call. Swap the body for a real
+   * `apiClient.post('/auth/login', ...)` when the admin auth endpoint exists.
+   */
+  function mockLogin(mockUser) {
+    const resolved = {
+      role: 'admin',
+      fullName: 'Administrator',
+      ...mockUser,
+    };
+    localStorage.setItem('pamet_token', `mock.${Date.now()}`);
+    localStorage.setItem('pamet_user', JSON.stringify(resolved));
+    setUser(resolved);
+    return resolved;
+  }
+
   function logout() {
     localStorage.removeItem('pamet_token');
     localStorage.removeItem('pamet_user');
@@ -31,7 +49,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, mockLogin, logout }}>
       {children}
     </AuthContext.Provider>
   );

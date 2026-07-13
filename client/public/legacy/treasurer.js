@@ -612,24 +612,27 @@ function sendPaymentReminder(name) {
     showModal('Reminder Sent', 'A reminder has been sent to ' + name + '.\n\nThey will be notified to resubmit a valid proof of payment.', 'info');
 }
 
-// ── UPDATE PAYMENT STATUS ──
+// ── UPDATE PAYMENT STATUS (real data) ──
+let treasurerUpdateStatusCache = [];
+let treasurerUpdateStatusFilter = 'all';
+
 function getUpdatePaymentStatus() {
+    setTimeout(treasurerLoadUpdatePaymentStatus, 0);
     return `
         <h1 class="page-title">Update Payment Status</h1>
         <p class="page-subtitle">Manually update the payment status for any transaction record.</p>
 
         <div style="display:flex;gap:12px;align-items:center;margin-bottom:24px;flex-wrap:wrap;">
             <label style="font-weight:700;color:#1f2937;">Filter by Status:</label>
-            <select class="trustee-select" style="width:200px;" onchange="filterUpdatePaymentStatus(this.value)">
+            <select class="trustee-select" style="width:200px;" onchange="treasurerFilterUpdatePaymentStatus(this.value)">
                 <option value="all">All</option>
                 <option value="pending">Pending</option>
-                <option value="under-review">Under Review</option>
                 <option value="verified">Verified</option>
                 <option value="rejected">Rejected</option>
             </select>
         </div>
 
-        <div class="trustee-table-wrapper">
+        <div class="trustee-table-wrapper trustee-table-scroll">
             <table class="member-table">
                 <thead>
                     <tr>
@@ -642,76 +645,118 @@ function getUpdatePaymentStatus() {
                     </tr>
                 </thead>
                 <tbody id="updatePaymentStatusBody">
-                    <tr data-status="pending">
-                        <td>REF-2026-0128</td>
-                        <td>Maria Santos</td>
-                        <td>₱5,400.00</td>
-                        <td><span class="trustee-badge badge-pending">Pending</span></td>
-                        <td>
-                            <select class="trustee-select">
-                                <option>Pending</option>
-                                <option>Under Review</option>
-                                <option>Verified</option>
-                                <option>Rejected</option>
-                            </select>
-                        </td>
-                        <td><button class="trustee-action-btn" onclick="savePaymentStatus(this,'Maria Santos')"><i class="fas fa-save"></i> Save</button></td>
-                    </tr>
-                    <tr data-status="under-review">
-                        <td>REF-2026-0127</td>
-                        <td>Pedro Garcia</td>
-                        <td>₱5,400.00</td>
-                        <td><span class="trustee-badge badge-review">Under Review</span></td>
-                        <td>
-                            <select class="trustee-select">
-                                <option>Pending</option>
-                                <option selected>Under Review</option>
-                                <option>Verified</option>
-                                <option>Rejected</option>
-                            </select>
-                        </td>
-                        <td><button class="trustee-action-btn" onclick="savePaymentStatus(this,'Pedro Garcia')"><i class="fas fa-save"></i> Save</button></td>
-                    </tr>
-                    <tr data-status="pending">
-                        <td>REF-2026-0126</td>
-                        <td>Ana Reyes</td>
-                        <td>₱800.00</td>
-                        <td><span class="trustee-badge badge-pending">Pending</span></td>
-                        <td>
-                            <select class="trustee-select">
-                                <option>Pending</option>
-                                <option>Under Review</option>
-                                <option>Verified</option>
-                                <option>Rejected</option>
-                            </select>
-                        </td>
-                        <td><button class="trustee-action-btn" onclick="savePaymentStatus(this,'Ana Reyes')"><i class="fas fa-save"></i> Save</button></td>
-                    </tr>
+                    <tr><td colspan="6" style="text-align:center;color:#6b7280;padding:24px;">Loading payment records…</td></tr>
                 </tbody>
             </table>
         </div>
     `;
 }
 
-function filterUpdatePaymentStatus(filter) {
+async function treasurerLoadUpdatePaymentStatus() {
     const tbody = document.getElementById('updatePaymentStatusBody');
-    const rows = tbody.querySelectorAll('tr');
-    rows.forEach(row => {
-        if (filter === 'all') {
-            row.style.display = '';
-        } else {
-            if (row.getAttribute('data-status') === filter) {
-                row.style.display = '';
-            } else {
-                    row.style.display = 'none';
-                }
-            }
-    });
+    try {
+        const [apps, renewals, history] = await Promise.all([
+            treasurerApiFetch('/treasurer/applications'),
+            treasurerApiFetch('/treasurer/renewals'),
+            treasurerApiFetch('/treasurer/payment-history')
+        ]);
+
+        const pending = [
+            ...apps.map((app) => ({
+                _type: 'new', _id: app.id, _no: app.application_no,
+                _name: treasurerApplicantName(app), _amount: app.amount_due, _status: 'pending'
+            })),
+            ...renewals.map((r) => ({
+                _type: 'renewal', _id: r.id, _no: r.renewal_no,
+                _name: r.users ? r.users.full_name : 'Member', _amount: r.amount_due, _status: 'pending'
+            }))
+        ];
+
+        const decided = history.map((r) => ({
+            _type: r.type, _id: null, _no: r.referenceNo,
+            _name: r.memberName, _amount: r.amount, _status: r.status
+        }));
+
+        treasurerUpdateStatusCache = [...pending, ...decided];
+
+        if (!tbody) return;
+        treasurerRenderUpdatePaymentStatus();
+    } catch (err) {
+        if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#dc2626;padding:24px;">Failed to load payment records: ' + err.message + '</td></tr>';
+    }
 }
 
-function savePaymentStatus(btn, name) {
-    const newStatus = btn.closest('tr').querySelector('.trustee-select').value;
-    showModal('Status Updated', 'Payment status for ' + name + ' updated to: ' + newStatus + '.\n\nMember will be notified of the change.', 'success');
+function treasurerFilterUpdatePaymentStatus(filter) {
+    treasurerUpdateStatusFilter = filter;
+    treasurerRenderUpdatePaymentStatus();
+}
+
+function treasurerRenderUpdatePaymentStatus() {
+    const tbody = document.getElementById('updatePaymentStatusBody');
+    if (!tbody) return;
+
+    const rows = treasurerUpdateStatusFilter === 'all'
+        ? treasurerUpdateStatusCache
+        : treasurerUpdateStatusCache.filter((r) => r._status === treasurerUpdateStatusFilter);
+
+    if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6b7280;padding:24px;">No matching transaction records.</td></tr>';
+        return;
+    }
+
+    const badgeFor = (status) => {
+        if (status === 'verified') return '<span class="trustee-badge badge-approved">Verified</span>';
+        if (status === 'rejected') return '<span class="trustee-badge badge-rejected">Rejected</span>';
+        return '<span class="trustee-badge badge-pending">Pending</span>';
+    };
+
+    tbody.innerHTML = rows.map((r, i) => {
+        const selectId = 'upsSelect' + i;
+        const action = r._status === 'pending'
+            ? '<select class="trustee-select" id="' + selectId + '"><option value="verified">Verified</option><option value="rejected">Rejected</option></select>'
+            : '<span style="font-size:12px;color:#9ca3af;">Already decided</span>';
+        const nameForCall = r._name.replace(/'/g, "\\'");
+        const saveBtn = r._status === 'pending'
+            ? '<button class="trustee-action-btn" onclick="treasurerSavePaymentStatus(\'' + r._type + '\',\'' + r._id + '\',\'' + selectId + '\',\'' + nameForCall + '\')"><i class="fas fa-save"></i> Save</button>'
+            : '—';
+        return `
+            <tr data-status="${r._status}">
+                <td>${r._no}</td>
+                <td>${r._name}</td>
+                <td>₱${Number(r._amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                <td>${badgeFor(r._status)}</td>
+                <td>${action}</td>
+                <td>${saveBtn}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function treasurerSavePaymentStatus(type, id, selectId, name) {
+    const select = document.getElementById(selectId);
+    const decision = select.value; // 'verified' | 'rejected'
+
+    let reason = null;
+    if (decision === 'rejected') {
+        reason = (prompt('Reason for rejecting this payment for ' + name + ':') || '').trim();
+        if (!reason) {
+            showModal('Reason Required', 'Please enter a reason before rejecting this payment.', 'warning');
+            return;
+        }
+    }
+
+    const base = type === 'renewal' ? '/treasurer/renewals/' : '/treasurer/applications/';
+    try {
+        if (decision === 'verified') {
+            await treasurerApiFetch(base + id + '/approve', { method: 'POST' });
+        } else {
+            await treasurerApiFetch(base + id + '/reject', { method: 'POST', json: { reason } });
+        }
+        showModal('Status Updated', 'Payment status for ' + name + ' updated to: ' + (decision === 'verified' ? 'Verified' : 'Rejected') + '.\n\nMember will be notified of the change.', 'success');
+        treasurerLoadUpdatePaymentStatus();
+    } catch (err) {
+        showModal('Action Failed', err.message, 'error');
+    }
 }
 
 // ── PAYMENT RECORDS ──

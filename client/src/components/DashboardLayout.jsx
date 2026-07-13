@@ -73,8 +73,9 @@ export default function DashboardLayout({
 
       <aside className="expanded-sidebar">
         <div className="sidebar-header">
+          <img src="/Logo/logo.jpg" alt="PAMET Logo" className="sidebar-logo" />
           <div className="sidebar-header-text">
-            <h3>PAMET Cavite</h3>
+            <h3>PAMET CAVITE</h3>
             <p>{roleLabel}</p>
           </div>
         </div>

@@ -6,6 +6,10 @@ import GuestHomePage from './pages/public/GuestHomePage';
 import RegistrationPage from './pages/public/RegistrationPage';
 import ApplicationStatusPage from './pages/public/ApplicationStatusPage';
 import LoginPage from './pages/LoginPage';
+import AdminLoginPage from './pages/admin/AdminLoginPage';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import PresidentLoginPage from './pages/president/PresidentLoginPage';
+import PresidentDashboard from './pages/president/PresidentDashboard';
 
 import TrusteeDashboardLegacy from './pages/trustee/TrusteeDashboardLegacy';
 import TreasurerDashboardLegacy from './pages/treasurer/TreasurerDashboardLegacy';
@@ -21,6 +25,8 @@ export default function App() {
         <Route path="/register" element={<RegistrationPage />} />
         <Route path="/application-status" element={<ApplicationStatusPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route path="/president/login" element={<PresidentLoginPage />} />
 
         <Route
           path="/trustee/dashboard"
@@ -59,6 +65,23 @@ export default function App() {
           element={
             <ProtectedRoute allowedRoles={['pro']}>
               <PRODashboardLegacy />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
+              <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/president/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['president']} redirectTo="/president/login">
+              <PresidentDashboard />
             </ProtectedRoute>
           }
         />
